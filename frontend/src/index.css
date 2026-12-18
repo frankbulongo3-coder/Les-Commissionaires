@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --brand-emerald: #059669;
+    --brand-emerald-dark: #047857;
+    --brand-emerald-light: #10b981;
+    --brand-navy: #0f172a;
+    --brand-surface: #ffffff;
+    --brand-bg: #f8fafc;
+  }
+
+  body {
+    background-color: #f8fafc;
+    color: #0f172a;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Custom scrollbars for clean UI */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Touch friendly mobile utilities */
+.touch-press:active {
+  transform: scale(0.98);
+  transition: transform 0.1s ease;
+}
+
+/* Home Hero DRC Map & Traffic CSS Animations (cross-browser reliable) */
+@keyframes lcDashFlow {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes lcPinPulse {
+  0%, 100% {
+    transform: scale(0.8);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+@keyframes lcCarDrive1 {
+  0% {
+    transform: translateX(-12%);
+  }
+  100% {
+    transform: translateX(112%);
+  }
+}
+
+@keyframes lcCarDrive2 {
+  0% {
+    transform: translateX(112%);
+  }
+  100% {
+    transform: translateX(-14%);
+  }
+}
+
+.lc-dash-flow {
+  animation: lcDashFlow 1.8s linear infinite;
+}
+
+.lc-pin-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lcPinPulse 2.2s ease-out infinite;
+}
+
+.lc-car-drive-1 {
+  animation: lcCarDrive1 4.8s linear infinite;
+}
+
+.lc-car-drive-2 {
+  animation: lcCarDrive2 6.2s linear infinite;
+}

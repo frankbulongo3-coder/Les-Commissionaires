@@ -1,0 +1,47 @@
+{
+  "name": "les-commissionaires-backend",
+  "version": "1.0.0",
+  "description": "Production REST API for Les Commissionaires (Cross Pixel Agency)",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "dev": "ts-node src/server.ts",
+    "test:security": "npm run build && node --test tests/securityRules.test.js",
+    "test:admin-setup": "npm run build && node --test tests/adminSetup.test.js",
+    "test:admin-recovery": "npm run build && node --test tests/adminRecovery.test.js",
+    "test:accounts": "npm run build && node --test tests/accountProvisioning.test.js",
+    "test:unipay": "npm run build && node --test tests/unipayService.test.js tests/paymentUnipay.test.js",
+    "test:announcements": "npm run build && node --test tests/adminAnnouncements.test.js"
+  },
+  "keywords": [
+    "marketplace",
+    "immobilier",
+    "automobile",
+    "drc",
+    "commissionaires"
+  ],
+  "author": "Cross Pixel Agency",
+  "license": "Commercial",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^17.3.1",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.1.1",
+    "mysql2": "^3.26.0",
+    "pg": "^8.19.0",
+    "uuid": "^13.0.0"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^2.1.0",
+    "@types/pg": "^8.16.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  }
+}
