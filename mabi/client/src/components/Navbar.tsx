@@ -276,7 +276,7 @@ export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => 
           <div className="flex flex-wrap items-start justify-center gap-x-4 gap-y-3">
             {partners.map(p => (
               <figure key={p.name} className="flex flex-col items-center gap-1.5">
-                <span className="flex h-10 min-w-[84px] items-center justify-center rounded-xl border border-slate-200 bg-white px-3 shadow-sm" title={p.name}><img src={`payment/${p.file}`} alt={`${p.name} logo`} className="max-h-6 w-auto max-w-[68px] object-contain" loading="lazy" /></span>
+                <span className="inline-flex items-center justify-center" title={p.name}><img src={`payment/${p.file}`} alt={`${p.name} logo`} className="max-h-7 w-auto max-w-[76px] object-contain" loading="lazy" /></span>
                 <figcaption className="text-[11px] font-bold text-slate-500">{p.name}</figcaption>
               </figure>
             ))}
