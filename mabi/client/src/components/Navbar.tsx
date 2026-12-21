@@ -254,34 +254,43 @@ export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => 
     {
       name: 'M-Pesa',
       mark: (
-        <span className="text-base font-black italic leading-none tracking-tight">
-          <span className="text-red-600">M-</span><span className="text-emerald-600">PESA</span>
-        </span>
+        <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden="true" focusable="false">
+          <rect width="24" height="24" rx="6" fill="#111827" />
+          <path d="M5.4 15.9c2.9 1.1 6.7.5 9.4-1.8 1.7-1.5 2.9-3.4 3.3-5.5.4 2.9-.6 5.7-2.6 7.5-1.6 1.4-3.7 2.1-5.8 2-1.7-.1-3.2-.9-4.3-2.2Z" fill="#ffffff" />
+          <path d="M5.4 15.9c2 .3 4-.3 5.6-1.7-1.9 0-3.8.6-5.6 1.7Z" fill="#ffffff" opacity="0.85" />
+        </svg>
       )
     },
     {
       name: 'Orange Money',
       mark: (
-        <span className="flex items-center gap-1">
-          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-orange-500 text-sm font-black text-white">O</span>
-          <span className="text-sm font-black leading-none text-orange-600">money</span>
-        </span>
+        <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden="true" focusable="false">
+          <rect width="24" height="24" rx="4" fill="#111827" />
+        </svg>
       )
     },
     {
       name: 'Airtel Money',
-      mark: <span className="text-base font-black lowercase leading-none text-red-600">airtel</span>
+      mark: (
+        <svg viewBox="0 0 32 24" className="h-6 w-9" aria-hidden="true" focusable="false">
+          <path d="M2 18.2c8.2 3 18.2 1.1 25.2-6 1.5-1.6 2.6-3.5 3-5.6-1.3 5.6-6.1 10.5-12.6 12.3C11.8 20.5 5.9 19.9 2 18.2Z" fill="#111827" />
+        </svg>
+      )
     },
     {
       name: 'Visa',
-      mark: <span className="text-lg font-black italic leading-none tracking-tight text-blue-700">VISA</span>
+      mark: (
+        <svg viewBox="0 0 36 24" className="h-6 w-10" aria-hidden="true" focusable="false">
+          <path d="M2 3h6.5L14 15.6 19.6 3H26l-8.4 18h-6L2 3Z" fill="#111827" />
+        </svg>
+      )
     },
     {
       name: 'Mastercard',
       mark: (
         <svg viewBox="0 0 36 22" className="h-6 w-9" aria-hidden="true" focusable="false">
-          <circle cx="13" cy="11" r="9" fill="#EB001B" />
-          <circle cx="23" cy="11" r="9" fill="#F79E1B" fillOpacity="0.9" />
+          <circle cx="13" cy="11" r="9" fill="#111827" />
+          <circle cx="23" cy="11" r="9" fill="#111827" fillOpacity="0.45" />
         </svg>
       )
     }
