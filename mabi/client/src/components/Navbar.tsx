@@ -280,9 +280,6 @@ export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => 
           </div>
         </div>
       </div>
-      <div className="border-t border-leaf-50/90">
-        <p className="mx-auto max-w-7xl px-4 py-3 text-center text-[11px] leading-relaxed text-slate-400 sm:px-6 lg:px-8">{t('footer.disclaimer')}</p>
-      </div>
     </footer>
   );
 };
