@@ -22,12 +22,15 @@ import { CheckoutPage } from './pages/CheckoutPage';
 import { TrackOrderPage } from './pages/TrackOrderPage';
 import { MyOrdersPage } from './pages/MyOrdersPage';
 import { CourierPage } from './pages/CourierPage';
+import { SendParcelPage } from './pages/SendParcelPage';
+import { TrackParcelPage } from './pages/TrackParcelPage';
 import { CartProvider } from './context/CartContext';
 
 const KNOWN_ROUTES = [
   'home', 'foods', 'food_detail', 'diary', 'recipes', 'recipe_detail',
   'planner', 'progress', 'goals', 'profile', 'login', 'register', 'admin-setup', 'admin',
-  'market', 'store_detail', 'cart', 'checkout', 'track_order', 'my_orders', 'courier'
+  'market', 'store_detail', 'cart', 'checkout', 'track_order', 'my_orders', 'courier',
+  'parcel', 'track_parcel'
 ];
 
 const PROTECTED = ['diary', 'planner', 'progress', 'profile', 'my_orders'];
@@ -157,6 +160,8 @@ const AppContent: React.FC = () => {
             {route === 'track_order' && <TrackOrderPage code={param} phone={query.get('phone') || undefined} onNavigate={navigate} />}
             {route === 'my_orders' && <MyOrdersPage onNavigate={navigate} />}
             {route === 'courier' && <CourierPage onNavigate={navigate} />}
+            {route === 'parcel' && <SendParcelPage onNavigate={navigate} />}
+            {route === 'track_parcel' && <TrackParcelPage code={param} phone={query.get('phone') || undefined} onNavigate={navigate} />}
           </>
         )}
       </main>

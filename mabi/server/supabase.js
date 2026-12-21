@@ -51,7 +51,8 @@ export const TABLES = {
   storeProducts: 'store_products',
   orders: 'orders',
   couriers: 'couriers',
-  settings: 'settings'
+  settings: 'settings',
+  deliveries: 'deliveries'
 };
 
 // Most records carry an `id`. Favorites ({userId, foodId}) and day notes

@@ -1065,7 +1065,7 @@ const FinancePanel: React.FC = () => {
                     <ul className="mt-2 space-y-2">
                       {alerts.pendingOld.map((o: any) => (
                         <li key={o.code} className="text-sm rounded-xl bg-amber-50/70 border border-amber-100 px-3 py-2">
-                          <span className="font-black text-leaf-950">{o.code}</span>{' '}
+                          <span className="font-black text-leaf-950">{o.kind === 'parcel' ? '📦 ' : ''}{o.code}</span>{' '}
                           <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${statusChipClass(o.status)}`}>{t(`market.status.${o.status}`)}</span>
                           <span className="block text-xs text-slate-500">
                             {t('fin.ageHours', { n: o.ageHours })} · {o.city} · {usdFmt(o.total)}{o.phone ? ` · ${o.phone}` : ''}
@@ -1081,7 +1081,7 @@ const FinancePanel: React.FC = () => {
                     <ul className="mt-2 space-y-2">
                       {alerts.stuck.map((o: any) => (
                         <li key={o.code} className="text-sm rounded-xl bg-amber-50/70 border border-amber-100 px-3 py-2">
-                          <span className="font-black text-leaf-950">{o.code}</span>{' '}
+                          <span className="font-black text-leaf-950">{o.kind === 'parcel' ? '📦 ' : ''}{o.code}</span>{' '}
                           <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${statusChipClass(o.status)}`}>{t(`market.status.${o.status}`)}</span>
                           <span className="block text-xs text-slate-500">
                             {t('fin.ageHours', { n: o.ageHours })} · {o.courierName} · {o.city}

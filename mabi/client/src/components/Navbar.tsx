@@ -16,7 +16,8 @@ const LINKS: { tab: string; labelKey: string; icon: React.ReactNode }[] = [
   { tab: 'planner', labelKey: 'nav.planner', icon: <CalendarDays className="w-4 h-4" /> },
   { tab: 'progress', labelKey: 'nav.progress', icon: <TrendingUp className="w-4 h-4" /> },
   { tab: 'goals', labelKey: 'nav.goals', icon: <Target className="w-4 h-4" /> },
-  { tab: 'market', labelKey: 'nav.market', icon: <ShoppingBasket className="w-4 h-4" /> }
+  { tab: 'market', labelKey: 'nav.market', icon: <ShoppingBasket className="w-4 h-4" /> },
+  { tab: 'parcel', labelKey: 'nav.parcel', icon: <Package className="w-4 h-4" /> }
 ];
 
 export const Logo: React.FC<{ onClick: () => void; light?: boolean }> = ({ onClick }) => (
@@ -250,6 +251,7 @@ export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => 
         <ul className="mt-3 space-y-2 text-sm text-leaf-200/80">
           <li><button className="hover:text-white" onClick={() => onNavigate('diary')}>{t('footer.diary')}</button></li>
           <li><button className="hover:text-white" onClick={() => onNavigate('market')}>{t('footer.market')}</button></li>
+          <li><button className="hover:text-white" onClick={() => onNavigate('parcel')}>{t('pkg.title')}</button></li>
           <li><button className="hover:text-white" onClick={() => onNavigate('foods')}>{t('footer.database')}</button></li>
           <li><button className="hover:text-white" onClick={() => onNavigate('goals')}>{t('footer.goals')}</button></li>
           <li><button className="hover:text-white" onClick={() => onNavigate('progress')}>{t('footer.trends')}</button></li>

@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bike, LogIn, LogOut, MapPin, Navigation, Pause, Phone, Play, Route, CheckCircle2 } from 'lucide-react';
-import { api, COURIER_TOKEN_KEY, type Courier, type MarketOrder } from '../lib/api';
+import { Bike, LogIn, LogOut, MapPin, Navigation, Pause, Phone, Play, Route, CheckCircle2, Package, KeyRound } from 'lucide-react';
+import { api, COURIER_TOKEN_KEY, type Courier, type MarketOrder, type ParcelDelivery } from '../lib/api';
 import { useLang } from '../i18n';
 import { useToast, Spinner, EmptyState, primaryBtn, ghostBtn, fieldCls, labelCls } from '../components/ui';
 import { coordsForCity } from '../lib/geoCoords';
+import { formatDistance, haversineKm } from '../lib/geoTrack';
 import { money } from './StorePage';
 import { statusChipClass } from './TrackOrderPage';
 import { OfflineMapsPanel } from '../components/OfflineMapsPanel';
@@ -25,6 +26,11 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
   const [loading, setLoading] = useState(true);
   const [gpsOn, setGpsOn] = useState(false);
   const [simulating, setSimulating] = useState(false);
+  const [parcelsAvailable, setParcelsAvailable] = useState<ParcelDelivery[]>([]);
+  const [activeParcel, setActiveParcel] = useState<ParcelDelivery | null>(null);
+  const [pickupCodeInput, setPickupCodeInput] = useState('');
+  const [dropoffCodeInput, setDropoffCodeInput] = useState('');
+  const [myPos, setMyPos] = useState<{ lat: number; lng: number } | null>(null);
 
   const watchIdRef = useRef<number | null>(null);
   const simTimerRef = useRef<number | null>(null);
@@ -47,6 +53,33 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
     }
     setSimulating(false);
   }, []);
+
+  // Offline-proof GPS: fixes queue in localStorage and flush when back online.
+  const gpsQueueRef = useRef<{ lat: number; lng: number }[]>([]);
+  const gpsQueueLoadedRef = useRef(false);
+  if (!gpsQueueLoadedRef.current) {
+    gpsQueueLoadedRef.current = true;
+    try { gpsQueueRef.current = JSON.parse(localStorage.getItem('mabi_gps_queue_v1') || '[]'); }
+    catch { gpsQueueRef.current = []; }
+  }
+  const flushGpsQueue = useCallback(async () => {
+    let guard = 0;
+    while (gpsQueueRef.current.length > 0 && guard++ < 30) {
+      const item = gpsQueueRef.current[0];
+      try {
+        await api.market.courierLocation(item.lat, item.lng);
+        gpsQueueRef.current.shift();
+      } catch { break; }
+    }
+    try { localStorage.setItem('mabi_gps_queue_v1', JSON.stringify(gpsQueueRef.current)); } catch { /* ignore */ }
+  }, []);
+
+  useEffect(() => {
+    const iv = window.setInterval(() => { void flushGpsQueue(); }, 15000);
+    const onOnline = () => { void flushGpsQueue(); };
+    window.addEventListener('online', onOnline);
+    return () => { window.clearInterval(iv); window.removeEventListener('online', onOnline); };
+  }, [flushGpsQueue]);
 
   useEffect(() => () => { stopGps(); stopSim(); }, [stopGps, stopSim]);
 
@@ -120,7 +153,11 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
         const movedKm = Math.hypot(lat - last.lat, lng - last.lng) * 111;
         if (Date.now() - last.at < 5000 && movedKm < 0.02) return;
         lastSentRef.current = { lat, lng, at: Date.now() };
-        void api.market.courierLocation(lat, lng).catch(() => {});
+        setMyPos({ lat, lng });
+        gpsQueueRef.current.push({ lat, lng });
+        if (gpsQueueRef.current.length > 60) gpsQueueRef.current = gpsQueueRef.current.slice(-60);
+        try { localStorage.setItem('mabi_gps_queue_v1', JSON.stringify(gpsQueueRef.current)); } catch { /* ignore */ }
+        void flushGpsQueue();
       },
       () => { stopGps(); toast(t('courier.gpsDenied'), 'error'); },
       { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 }
@@ -146,6 +183,54 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
   const stopSimulationServer = async () => {
     if (selectedId) await api.market.courierStopSimulate(selectedId).catch(() => {});
     stopSim();
+  };
+
+  const loadParcels = useCallback(async () => {
+    try {
+      const r = await api.market.courierParcels();
+      setParcelsAvailable(r.available || []);
+      setActiveParcel(r.active || null);
+    } catch { /* parcel jobs are best-effort */ }
+  }, []);
+
+  useEffect(() => { if (courier) void loadParcels(); }, [courier, loadParcels]);
+
+  const directionsUrl = (pt: { lat: number; lng: number }) =>
+    `https://www.google.com/maps/dir/?api=1&destination=${pt.lat},${pt.lng}`;
+
+  const acceptParcel = async (parcel: ParcelDelivery) => {
+    try {
+      await api.market.courierParcelAccept(parcel.id);
+      toast(`${t('pkg.accepted')} · ${parcel.code}`);
+      await loadParcels();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t('common.tryAgain'), 'error');
+    }
+  };
+
+  const parcelAct = async (status: string, code?: string) => {
+    if (!activeParcel) return;
+    try {
+      await api.market.courierParcelStatus(activeParcel.id, status, code);
+      if (status === 'picked_up') setPickupCodeInput('');
+      if (status === 'delivered') { setDropoffCodeInput(''); stopGps(); }
+      toast(`${t(`pkg.toast.${status}`)} · ${activeParcel.code}`);
+      await loadParcels();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t('common.tryAgain'), 'error');
+    }
+  };
+
+  const simulateParcel = async () => {
+    if (!activeParcel) return;
+    try {
+      await api.market.courierParcelSimulate(activeParcel.id);
+      toast(t('courier.simulating'));
+      await loadParcels();
+      [6000, 14000, 24000, 36000, 50000].forEach(ms => window.setTimeout(() => { void loadParcels(); }, ms));
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t('courier.gpsDenied'), 'error');
+    }
   };
 
   if (loading) return <Spinner label={t('common.loading')} />;
@@ -286,6 +371,128 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
           )}
         </div>
       )}
+
+      {/* Parcel jobs A → B: accept, navigate, prove handover with codes */}
+      <section className="mt-8">
+        <h2 className="text-xl font-black text-leaf-950 flex items-center gap-2">
+          <Package className="w-6 h-6 text-leaf-600" /> {t('pkg.jobsTitle')}
+        </h2>
+
+        {activeParcel ? (
+          <div className="mt-4 bg-white border-2 border-leaf-600 rounded-3xl p-5 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-lg font-black text-leaf-950">{activeParcel.code}</p>
+                <p className="text-xs text-slate-500">
+                  {activeParcel.description || ''} · {t('pkg.earn')}: <b className="text-leaf-800">${Number(activeParcel.fee).toFixed(2)}</b> · {formatDistance(activeParcel.distanceKm)}
+                </p>
+              </div>
+              <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${statusChipClass(activeParcel.status === 'assigned' ? 'pending' : activeParcel.status)}`}>
+                {activeParcel.status === 'assigned' ? t('pkg.status.assigned') : t(`market.status.${activeParcel.status}`)}
+              </span>
+            </div>
+            <p className="mt-2 text-sm text-slate-700">
+              📦 <b>{activeParcel.pickup.label || 'A'}</b> → 🎯 <b>{activeParcel.dropoff.label || 'B'}</b>
+            </p>
+            <p className="text-xs text-slate-500">
+              {activeParcel.senderName} ({activeParcel.senderPhone}) → {activeParcel.recipientName} ({activeParcel.recipientPhone})
+            </p>
+            {(() => {
+              const target = activeParcel.status === 'assigned' ? activeParcel.pickup : activeParcel.dropoff;
+              const dist = myPos ? haversineKm(myPos, target) : null;
+              if (dist == null) return null;
+              return (
+                <p className="mt-2 text-sm font-bold text-leaf-900">
+                  <MapPin className="w-4 h-4 inline text-leaf-600" />{' '}
+                  {activeParcel.status === 'assigned' ? t('pkg.toPickup') : t('pkg.toDropoff')}: {formatDistance(dist)}
+                  {dist < 0.15 && (
+                    <span className="ml-2 text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-600 text-white animate-pulse">
+                      {t('pkg.arrived')}
+                    </span>
+                  )}
+                </p>
+              );
+            })()}
+
+            {activeParcel.status === 'assigned' && (
+              <div className="mt-3 space-y-2.5">
+                <a href={directionsUrl(activeParcel.pickup)} target="_blank" rel="noreferrer" className={`${ghostBtn} inline-flex items-center gap-2`}>
+                  <Navigation className="w-4 h-4" /> {t('pkg.navigatePickup')}
+                </a>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="relative">
+                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input inputMode="numeric" maxLength={4} placeholder={t('pkg.enterPickupCode')}
+                      className={`${fieldCls} !w-52 !pl-9 text-center tracking-[0.3em] font-black`}
+                      value={pickupCodeInput} onChange={e => setPickupCodeInput(e.target.value.replace(/\D/g, ''))} />
+                  </span>
+                  <button onClick={() => void parcelAct('picked_up', pickupCodeInput)} className={primaryBtn}>{t('pkg.confirmPickup')}</button>
+                </div>
+              </div>
+            )}
+
+            {activeParcel.status === 'picked_up' && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <a href={directionsUrl(activeParcel.dropoff)} target="_blank" rel="noreferrer" className={`${ghostBtn} inline-flex items-center gap-2`}>
+                  <Navigation className="w-4 h-4" /> {t('pkg.navigateDrop')}
+                </a>
+                <button onClick={() => void parcelAct('on_the_way')} className={primaryBtn}>{t('pkg.startDelivery')}</button>
+              </div>
+            )}
+
+            {activeParcel.status === 'on_the_way' && (
+              <div className="mt-3 space-y-2.5">
+                <a href={directionsUrl(activeParcel.dropoff)} target="_blank" rel="noreferrer" className={`${ghostBtn} inline-flex items-center gap-2`}>
+                  <Navigation className="w-4 h-4" /> {t('pkg.navigateDrop')}
+                </a>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="relative">
+                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input inputMode="numeric" maxLength={4} placeholder={t('pkg.enterDropoffCode')}
+                      className={`${fieldCls} !w-52 !pl-9 text-center tracking-[0.3em] font-black`}
+                      value={dropoffCodeInput} onChange={e => setDropoffCodeInput(e.target.value.replace(/\D/g, ''))} />
+                  </span>
+                  <button onClick={() => void parcelAct('delivered', dropoffCodeInput)}
+                    className="inline-flex items-center gap-2 rounded-xl bg-leaf-600 hover:bg-leaf-500 text-white text-sm font-bold px-4 py-2.5 transition">
+                    <CheckCircle2 className="w-4 h-4" /> {t('pkg.confirmDelivery')}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-3">
+              <button onClick={() => void simulateParcel()} className={`${ghostBtn} inline-flex items-center gap-2`}>
+                <Route className="w-4 h-4" /> {t('pkg.simulateParcel')}
+              </button>
+            </div>
+          </div>
+        ) : parcelsAvailable.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-400">{t('pkg.noJobs')}</p>
+        ) : (
+          <div className="mt-4 space-y-2.5">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-slate-400 flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5" /> {t('pkg.available')}
+            </p>
+            {parcelsAvailable.map(pr => (
+              <div key={pr.id} className="bg-white border border-leaf-100 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-black text-leaf-950">
+                    {pr.code} <span className="text-xs font-bold text-leaf-700">${Number(pr.fee).toFixed(2)}</span>
+                  </p>
+                  <p className="text-sm text-slate-600 truncate">
+                    📦 {pr.pickup.label || 'A'} → 🎯 {pr.dropoff.label || 'B'}{pr.description ? ` · ${pr.description}` : ''}
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    {formatDistance(pr.distanceKm)}
+                    {pr.distToPickupKm != null ? ` · ${t('pkg.toPickup')}: ${formatDistance(pr.distToPickupKm)}` : ''}
+                  </p>
+                </div>
+                <button onClick={() => void acceptParcel(pr)} className={primaryBtn}>{t('pkg.accept')}</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 };

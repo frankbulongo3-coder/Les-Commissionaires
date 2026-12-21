@@ -145,6 +145,45 @@ async function courierRequest(path: string, options: RequestInit = {}) {
   return data;
 }
 
+export interface ParcelPoint {
+  label?: string;
+  lat: number;
+  lng: number;
+}
+
+export interface ParcelTimelineEntry {
+  status: string;
+  at: string;
+  note?: string;
+}
+
+export interface ParcelDelivery {
+  id: string;
+  code: string;
+  status: string;
+  senderName: string;
+  senderPhone: string;
+  recipientName: string;
+  recipientPhone: string;
+  pickup: ParcelPoint;
+  dropoff: ParcelPoint;
+  description?: string;
+  weightKg?: number;
+  declaredValue?: number;
+  distanceKm: number;
+  fee: number;
+  paymentMethod: string;
+  paymentStatus: string;
+  courierId?: string | null;
+  courierName?: string;
+  pickupCode?: string;
+  dropoffCode?: string;
+  distToPickupKm?: number | null;
+  createdAt: string;
+  updatedAt: string;
+  timeline?: ParcelTimelineEntry[];
+}
+
 export interface OfflineCityPack {
   slug: string; name: string; center: [number, number];
   bounds: { minLat: number; maxLat: number; minLng: number; maxLng: number };
@@ -164,6 +203,13 @@ export const api = {
   health: () => request('/api/health'),
   meta: () => request('/api/meta'),
   offlineMaps: () => request('/api/offline-maps'),
+  parcels: {
+    create: (data: Record<string, unknown>) => request('/api/deliveries', body(data)),
+    track: (code: string, phone: string) =>
+      request(`/api/deliveries/track?code=${encodeURIComponent(code)}&phone=${encodeURIComponent(phone)}`),
+    cancel: (id: string, phone: string) =>
+      request(`/api/deliveries/${encodeURIComponent(id)}/cancel`, body({ phone }))
+  },
 
   auth: {
     register: (data: Record<string, unknown>) => request('/api/auth/register', body(data)),
@@ -287,6 +333,15 @@ export const api = {
       courierRequest(`/api/courier/orders/${encodeURIComponent(id)}/simulate`, { method: 'POST', body: JSON.stringify({}) }),
     courierStopSimulate: (id: string) =>
       courierRequest(`/api/courier/orders/${encodeURIComponent(id)}/simulate/stop`, { method: 'POST', body: JSON.stringify({}) }),
+    courierParcels: () => courierRequest('/api/courier/parcels'),
+    courierParcelAccept: (id: string) =>
+      courierRequest(`/api/courier/parcels/${encodeURIComponent(id)}/accept`, { method: 'POST', body: JSON.stringify({}) }),
+    courierParcelStatus: (id: string, status: string, code?: string) =>
+      courierRequest(`/api/courier/parcels/${encodeURIComponent(id)}/status`, { method: 'POST', body: JSON.stringify({ status, code }) }),
+    courierParcelSimulate: (id: string) =>
+      courierRequest(`/api/courier/parcels/${encodeURIComponent(id)}/simulate`, { method: 'POST', body: JSON.stringify({}) }),
+    courierParcelStopSimulate: (id: string) =>
+      courierRequest(`/api/courier/parcels/${encodeURIComponent(id)}/simulate/stop`, { method: 'POST', body: JSON.stringify({}) }),
     adminMonitoring: () => request('/api/admin/monitoring'),
     adminOrders: () => request('/api/admin/market/orders'),
     adminUpdateOrder: (id: string, data: Record<string, unknown>) =>

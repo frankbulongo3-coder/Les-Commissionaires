@@ -14,7 +14,8 @@ import { loadDb, saveDb, initDb, storageMode, uid, findById, publicUser } from '
 import { loadGeography, resolveLocation, searchGeography } from './geography.js';
 import { getOfflineMaps, cityBox, listCityTileFiles, streamCityZip, TILES_DIR } from './offlineMaps.js';
 import { computeFinance, ensureFinanceSettings, financeSettingsView, ordersCsv, payoutsCsv } from './finance.js';
-import { haversineKm, deliveryFeeFor, etaMinutesFor, ORDER_STATUSES, PAYMENT_METHODS, phonesMatch } from './market.js';
+import { parcelFeeFor, genTrackingCode, genPin4, pushTrail, PARCEL_RANK } from './delivery.js';
+import { haversineKm, deliveryFeeFor, etaMinutesFor, ORDER_STATUSES, PAYMENT_METHODS, phonesMatch, normalizePhone } from './market.js';
 import {
   NUTRIENT_KEYS, emptyNutrients, cleanNutrients, scaleNutrients, addNutrients,
   round2, calculateGoals, MEALS, MEAL_LABELS, isValidDateStr, todayStr,
@@ -1461,6 +1462,11 @@ app.post('/api/courier/location', courierRequired, (req, res) => {
     order.delivery = { lat, lng, updatedAt: nowIso };
     order.updatedAt = nowIso;
   }
+  const parcel = req.courier.currentParcelId ? findById('deliveries', req.courier.currentParcelId) : null;
+  if (parcel && !['delivered', 'cancelled'].includes(parcel.status)) {
+    pushTrail(parcel, lat, lng);
+    parcel.updatedAt = nowIso;
+  }
   saveDb();
   ok(res, { courier: courierView(req.courier) });
 });
@@ -1499,6 +1505,240 @@ app.post('/api/courier/orders/:id/simulate', courierRequired, (req, res) => {
 app.post('/api/courier/orders/:id/simulate/stop', courierRequired, (req, res) => {
   stopSimulation(req.params.id);
   ok(res, { simulating: false });
+});
+
+// ---------------------------------------------------------------------------
+// Parcel deliveries A → B (pickup → drop-off, handover codes, live GPS trail)
+// ---------------------------------------------------------------------------
+function advanceParcel(d, status, note) {
+  const tIso = new Date().toISOString();
+  d.status = status;
+  d.updatedAt = tIso;
+  if (!Array.isArray(d.timeline)) d.timeline = [];
+  d.timeline.push({ status, at: tIso, note: note || '' });
+}
+function parcelCourierView(d) {
+  // Courier-facing view: handover codes are NEVER exposed (entry-only proof).
+  const { pickupCode, dropoffCode, ...rest } = d;
+  return rest;
+}
+function releaseParcelCourier(d) {
+  if (d.courierId) {
+    const c = findById('couriers', d.courierId);
+    if (c && c.currentParcelId === d.id) c.currentParcelId = null;
+  }
+}
+function activeParcelOf(courierId) {
+  return (db.deliveries || []).find(x => x.courierId === courierId && ['assigned', 'picked_up', 'on_the_way'].includes(x.status)) || null;
+}
+
+app.post('/api/deliveries', (req, res) => {
+  const b = req.body || {};
+  const senderName = String(b.senderName || '').trim();
+  const senderPhone = String(b.senderPhone || '').trim();
+  const recipientName = String(b.recipientName || '').trim();
+  const recipientPhone = String(b.recipientPhone || '').trim();
+  const pickup = b.pickup || {};
+  const dropoff = b.dropoff || {};
+  if (!senderName || !senderPhone || !recipientName || !recipientPhone) return bad(res, 'Sender and recipient names and phones are required.');
+  if (normalizePhone(senderPhone).length < 9 || normalizePhone(recipientPhone).length < 9) return bad(res, 'Valid sender and recipient phone numbers are required.');
+  const pLat = Number(pickup.lat), pLng = Number(pickup.lng), dLat = Number(dropoff.lat), dLng = Number(dropoff.lng);
+  if (![pLat, pLng, dLat, dLng].every(Number.isFinite)) return bad(res, 'Pickup and drop-off GPS points are required — use “Use my GPS” or enter coordinates.');
+  if (pLat < -13 || pLat > 6 || dLat < -13 || dLat > 6 || pLng < 12 || pLng > 32 || dLng < 12 || dLng > 32) return bad(res, 'Points must be located in the DRC.');
+  const distanceKm = haversineKm({ lat: pLat, lng: pLng }, { lat: dLat, lng: dLng });
+  if (distanceKm == null) return bad(res, 'Could not compute the route distance.');
+  if (distanceKm > 80) return bad(res, 'Delivery too far (80 km max between pickup and drop-off).');
+  if (distanceKm < 0.05) return bad(res, 'Pickup and drop-off points are too close.');
+  const paymentMethod = PAYMENT_METHODS.includes(b.paymentMethod) ? b.paymentMethod : 'Cash on delivery';
+  const weightKg = Math.max(0, Math.min(200, Number(b.weightKg) || 0));
+  const fee = parcelFeeFor(distanceKm, weightKg);
+  let code = genTrackingCode();
+  let guard = 0;
+  while ((db.deliveries || []).some(x => x.code === code) && guard++ < 20) code = genTrackingCode();
+  const pickupCode = genPin4();
+  let dropoffCode = genPin4();
+  let guard2 = 0;
+  while (dropoffCode === pickupCode && guard2++ < 20) dropoffCode = genPin4();
+  const nowIso = new Date().toISOString();
+  const delivery = {
+    id: uid(), code, status: 'requested',
+    senderName, senderPhone, recipientName, recipientPhone,
+    pickup: { label: String(pickup.label || '').trim(), lat: pLat, lng: pLng },
+    dropoff: { label: String(dropoff.label || '').trim(), lat: dLat, lng: dLng },
+    description: String(b.description || '').trim(),
+    weightKg, declaredValue: Math.max(0, Number(b.declaredValue) || 0),
+    distanceKm: round2(distanceKm), fee,
+    paymentMethod, paymentStatus: 'unpaid',
+    courierId: null, courierName: '',
+    pickupCode, dropoffCode,
+    trail: [], timeline: [{ status: 'requested', at: nowIso, note: 'Booked' }],
+    createdAt: nowIso, updatedAt: nowIso
+  };
+  db.deliveries.push(delivery);
+  saveDb(true);
+  ok(res, { delivery }, 201);
+});
+
+app.get('/api/deliveries/track', (req, res) => {
+  const code = String(req.query.code || '').trim().toUpperCase();
+  const phone = normalizePhone(req.query.phone || '');
+  const d = (db.deliveries || []).find(x => x.code === code);
+  if (!d || !phone || ![normalizePhone(d.senderPhone), normalizePhone(d.recipientPhone)].includes(phone)) {
+    return bad(res, 'Colis introuvable — vérifiez le code et le numéro. / Parcel not found — check the code and phone number.', 404);
+  }
+  const courier = d.courierId ? findById('couriers', d.courierId) : null;
+  const courierPos = courier && courier.lat != null ? { lat: courier.lat, lng: courier.lng, updatedAt: courier.updatedAt } : null;
+  const toDropoffKm = courierPos ? haversineKm(courierPos, d.dropoff) : null;
+  const toPickupKm = courierPos ? haversineKm(courierPos, d.pickup) : null;
+  ok(res, {
+    delivery: d,
+    trail: d.trail || [],
+    courier: courier ? { id: courier.id, name: courier.name, phone: courier.phone, vehicle: courier.vehicle, lat: courier.lat ?? null, lng: courier.lng ?? null, updatedAt: courier.updatedAt } : null,
+    courierPos,
+    toPickupKm: toPickupKm != null ? round2(toPickupKm) : null,
+    toDropoffKm: toDropoffKm != null ? round2(toDropoffKm) : null,
+    etaMinutes: etaMinutesFor(toDropoffKm)
+  });
+});
+
+app.post('/api/deliveries/:id/cancel', (req, res) => {
+  const d = findById('deliveries', req.params.id);
+  const phone = normalizePhone(req.body?.phone || '');
+  if (!d || normalizePhone(d.senderPhone) !== phone) return bad(res, 'Parcel not found.', 404);
+  if (['delivered', 'cancelled'].includes(d.status)) return bad(res, 'This parcel is already finished.', 400);
+  if (['picked_up', 'on_the_way'].includes(d.status)) return bad(res, 'The parcel has already been picked up — call the biker to cancel.', 400);
+  stopSimulation(d.id);
+  advanceParcel(d, 'cancelled', 'Cancelled by sender');
+  releaseParcelCourier(d);
+  saveDb(true);
+  ok(res, { delivery: d });
+});
+
+// Courier: available + active parcel jobs (handover codes never exposed)
+app.get('/api/courier/parcels', courierRequired, (req, res) => {
+  const from = req.courier.lat != null ? { lat: req.courier.lat, lng: req.courier.lng } : null;
+  const withDist = (x) => {
+    const distToPickupKm = from ? haversineKm(from, x.pickup) : null;
+    return { ...parcelCourierView(x), distToPickupKm: distToPickupKm != null ? round2(distToPickupKm) : null };
+  };
+  const available = (db.deliveries || [])
+    .filter(x => x.status === 'requested')
+    .map(withDist)
+    .sort((a, b2) => {
+      if (a.distToPickupKm != null && b2.distToPickupKm != null) return a.distToPickupKm - b2.distToPickupKm;
+      return String(a.createdAt).localeCompare(String(b2.createdAt));
+    });
+  const mine = activeParcelOf(req.courier.id);
+  ok(res, { available, active: mine ? withDist(mine) : null, courier: courierView(req.courier) });
+});
+
+app.post('/api/courier/parcels/:id/accept', courierRequired, (req, res) => {
+  const d = findById('deliveries', req.params.id);
+  if (!d || d.status !== 'requested') return bad(res, 'Parcel no longer available.', 404);
+  if (activeParcelOf(req.courier.id)) return bad(res, 'You already have an active parcel job — finish it first.', 409);
+  d.courierId = req.courier.id;
+  d.courierName = req.courier.name;
+  req.courier.currentParcelId = d.id;
+  advanceParcel(d, 'assigned', `Accepted by ${req.courier.name}`);
+  saveDb(true);
+  ok(res, { delivery: parcelCourierView(d) });
+});
+
+// Courier: advance parcel status — pickup/drop-off require the handover code
+app.post('/api/courier/parcels/:id/status', courierRequired, (req, res) => {
+  const d = findById('deliveries', req.params.id);
+  if (!d || d.courierId !== req.courier.id) return bad(res, 'Parcel not found for this courier.', 404);
+  const { status, code } = req.body || {};
+  if (!['picked_up', 'on_the_way', 'delivered'].includes(status)) return bad(res, 'Couriers can only set: picked_up, on_the_way, delivered.', 400);
+  if (['delivered', 'cancelled'].includes(d.status)) return bad(res, 'This parcel is already finished.', 400);
+  if (PARCEL_RANK[status] <= PARCEL_RANK[d.status]) return bad(res, 'This step is already done.', 400);
+  if (status === 'picked_up') {
+    if (d.status !== 'assigned') return bad(res, 'Accept the parcel before pickup.', 400);
+    if (String(code || '') !== String(d.pickupCode)) return bad(res, 'Code de ramassage invalide / Invalid pickup code.', 400);
+    pushTrail(d, d.pickup.lat, d.pickup.lng);
+  }
+  if (status === 'delivered') {
+    if (d.status !== 'on_the_way') return bad(res, 'Start the delivery before confirming drop-off.', 400);
+    if (String(code || '') !== String(d.dropoffCode)) return bad(res, 'Code de livraison invalide / Invalid delivery code.', 400);
+    pushTrail(d, d.dropoff.lat, d.dropoff.lng);
+  }
+  advanceParcel(d, status, `By ${req.courier.name}`);
+  if (status === 'delivered') {
+    d.paymentStatus = 'paid';
+    d.deliveredAt = d.updatedAt;
+    stopSimulation(d.id);
+    releaseParcelCourier(d);
+  }
+  saveDb(true);
+  ok(res, { delivery: parcelCourierView(d) });
+});
+
+// Courier: server-side simulated A → B ride (two legs: to pickup, then to drop)
+app.post('/api/courier/parcels/:id/simulate', courierRequired, (req, res) => {
+  const d = findById('deliveries', req.params.id);
+  if (!d || d.courierId !== req.courier.id) return bad(res, 'Parcel not found for this courier.', 404);
+  if (['delivered', 'cancelled'].includes(d.status)) return bad(res, 'This parcel is already finished.', 400);
+  const pickup = d.pickup, drop = d.dropoff;
+  if (!pickup || !drop) return bad(res, 'GPS coordinates are missing for this parcel.', 400);
+  stopSimulation(d.id);
+  const startPos = req.courier.lat != null ? [req.courier.lat, req.courier.lng] : [pickup.lat, pickup.lng];
+  let phase = d.status === 'assigned' ? 1 : 2;
+  let step = 0;
+  const LEG1 = 16, LEG2 = 36;
+  const timer = setInterval(() => {
+    const tIso = new Date().toISOString();
+    if (phase === 1) {
+      step += 1;
+      const pr = Math.min(1, step / LEG1);
+      req.courier.lat = startPos[0] + (pickup.lat - startPos[0]) * pr;
+      req.courier.lng = startPos[1] + (pickup.lng - startPos[1]) * pr;
+      req.courier.updatedAt = tIso;
+      pushTrail(d, req.courier.lat, req.courier.lng);
+      if (pr >= 1) {
+        if (d.status === 'assigned') {
+          pushTrail(d, pickup.lat, pickup.lng);
+          advanceParcel(d, 'picked_up', 'Simulated pickup at A');
+        }
+        phase = 2; step = 0;
+      }
+    } else {
+      step += 1;
+      const pr = Math.min(1, step / LEG2);
+      if (d.status === 'picked_up') advanceParcel(d, 'on_the_way', 'Simulated A → B ride');
+      req.courier.lat = pickup.lat + (drop.lat - pickup.lat) * pr;
+      req.courier.lng = pickup.lng + (drop.lng - pickup.lng) * pr;
+      req.courier.updatedAt = tIso;
+      pushTrail(d, req.courier.lat, req.courier.lng);
+      if (pr >= 1) stopSimulation(d.id);
+    }
+    d.updatedAt = tIso;
+    saveDb();
+  }, 1200);
+  simTimers.set(d.id, { timer });
+  saveDb(true);
+  ok(res, { simulating: true, delivery: parcelCourierView(d) });
+});
+app.post('/api/courier/parcels/:id/simulate/stop', courierRequired, (req, res) => {
+  stopSimulation(req.params.id);
+  ok(res, { simulating: false });
+});
+
+// Admin: parcel follow-up
+app.get('/api/admin/deliveries', authRequired, adminRequired, (req, res) => {
+  let list = [...(db.deliveries || [])].sort((a, b2) => String(b2.createdAt).localeCompare(String(a.createdAt)));
+  if (req.query.status) list = list.filter(x => x.status === req.query.status);
+  ok(res, { deliveries: list.slice(0, 100) });
+});
+app.patch('/api/admin/deliveries/:id', authRequired, adminRequired, (req, res) => {
+  const d = findById('deliveries', req.params.id);
+  if (!d) return bad(res, 'Parcel not found.', 404);
+  if (String(req.body?.status || '') !== 'cancelled') return bad(res, 'Admins can only cancel a parcel here.', 400);
+  if (['delivered', 'cancelled'].includes(d.status)) return bad(res, 'This parcel is already finished.', 400);
+  stopSimulation(d.id);
+  advanceParcel(d, 'cancelled', 'Cancelled by admin');
+  releaseParcelCourier(d);
+  saveDb(true);
+  ok(res, { delivery: d });
 });
 
 // Admin: orders management

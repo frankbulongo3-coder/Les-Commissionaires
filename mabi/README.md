@@ -93,6 +93,18 @@ npm run build      # production build
   Endpoints (admin-only): `GET /api/admin/finance?days=…`,
   `PUT /api/admin/finance/settings`, `GET /api/admin/finance/export-orders.csv`,
   `GET /api/admin/finance/export-payouts.csv`.
+- **Parcel delivery A → B** (*Send a parcel* + *Track a parcel* pages, courier *Parcel jobs*):
+  anyone books a pickup → drop-off delivery with GPS points (tap *Use my GPS* or type the
+  coordinates); the server prices it by distance/weight and issues a `PKG-…` tracking code
+  plus two 4-digit handover codes. A biker accepts, navigates to A (Google Maps deep link,
+  arrival detected by geofence), and proves pickup/drop-off **by entering the codes** given by
+  the sender/recipient — courier API views never expose the codes. Live tracking shows the
+  GPS trail travelled, remaining distance, ETA and biker speed; GPS fixes queue offline in
+  the browser and flush on reconnect. Parcel fees feed the finance center (revenue, courier
+  payouts, CSV exports). Endpoints: `POST /api/deliveries`,
+  `GET /api/deliveries/track?code=&phone=`, `POST /api/deliveries/:id/cancel`,
+  `GET /api/courier/parcels`, `POST /api/courier/parcels/:id/accept|status|simulate`,
+  `GET/PATCH /api/admin/deliveries` (Supabase `deliveries` table, 19th).
 - **API:** `GET /api/geography/provinces`, `/cities?provinceId=…`, `/communes?cityId=…` (400 with a
   bilingual message when `cityId` is missing), `/search?q=…`. The server resolves and validates
   locations (`resolveLocation`) — a ville must belong to its province, a commune to its ville.

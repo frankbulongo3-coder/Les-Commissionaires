@@ -318,6 +318,31 @@ async function main() {
       const csvText = csvRes.ok ? await csvRes.text() : '';
       check('finance orders CSV export', csvRes.ok && (csvRes.headers.get('content-type') || '').includes('text/csv') && csvText.includes('code') && csvText.includes(mktOrder.code), `HTTP ${csvRes.status}`);
     }
+    // ---- Parcel A→B: book, track, accept, handover codes, deliver ----
+    r = await req('POST', '/api/deliveries', { body: {
+      senderName: 'Parcel Sender', senderPhone: '+243 810 777 001',
+      recipientName: 'Parcel Recipient', recipientPhone: '+243 810 777 002',
+      pickup: { label: 'Gombe depot', lat: -4.315, lng: 15.312 },
+      dropoff: { label: 'Ngaliema home', lat: -4.360, lng: 15.270 },
+      description: 'Documents', weightKg: 2, paymentMethod: 'Cash on delivery'
+    }});
+    const parcel = r.data.delivery || {};
+    check('POST delivery creates A→B parcel with handover codes + fee', r.status === 201 && /^PKG-/.test(parcel.code || '') && /^\d{4}$/.test(parcel.pickupCode || '') && /^\d{4}$/.test(parcel.dropoffCode || '') && parcel.fee > 0 && parcel.distanceKm > 1, JSON.stringify(parcel));
+    r = await req('GET', `/api/deliveries/track?code=${parcel.code}&phone=%2B243810777999`);
+    check('parcel tracking with wrong phone → 404', r.status === 404, `HTTP ${r.status}`);
+    r = await req('GET', `/api/deliveries/track?code=${parcel.code}&phone=${encodeURIComponent('+243 810 777 001')}`);
+    check('parcel tracking shows requested + GPS trail', r.status === 200 && r.data.delivery?.status === 'requested' && Array.isArray(r.data.trail), JSON.stringify(r.data?.delivery?.status));
+    r = await req('POST', `/api/courier/parcels/${parcel.id}/accept`, { token: courierToken });
+    check('courier accepts parcel (codes never exposed)', r.status === 200 && r.data.delivery?.status === 'assigned' && !('pickupCode' in (r.data.delivery || {})) && !('dropoffCode' in (r.data.delivery || {})), JSON.stringify(r.data?.delivery?.status));
+    r = await req('POST', `/api/courier/parcels/${parcel.id}/status`, { token: courierToken, body: { status: 'picked_up', code: '0000' } });
+    check('wrong pickup code → 400', r.status === 400, `HTTP ${r.status}`);
+    r = await req('POST', `/api/courier/parcels/${parcel.id}/status`, { token: courierToken, body: { status: 'picked_up', code: parcel.pickupCode } });
+    if (r.status === 200) r = await req('POST', `/api/courier/parcels/${parcel.id}/status`, { token: courierToken, body: { status: 'on_the_way' } });
+    check('correct pickup code + start delivery', r.status === 200 && r.data.delivery?.status === 'on_the_way', JSON.stringify(r.data?.delivery?.status));
+    r = await req('POST', `/api/courier/parcels/${parcel.id}/status`, { token: courierToken, body: { status: 'delivered', code: '0000' } });
+    check('wrong delivery code → 400', r.status === 400, `HTTP ${r.status}`);
+    r = await req('POST', `/api/courier/parcels/${parcel.id}/status`, { token: courierToken, body: { status: 'delivered', code: parcel.dropoffCode } });
+    check('correct delivery code → delivered + paid', r.status === 200 && r.data.delivery?.status === 'delivered' && r.data.delivery?.paymentStatus === 'paid', JSON.stringify(r.data?.delivery?.status));
     // Second order: server-side GPS simulation moves the biker live
     r = await req('POST', '/api/market/orders', { body: {
       storeId: kinStore.id,

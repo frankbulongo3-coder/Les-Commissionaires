@@ -1,4 +1,4 @@
--- Mabi — Supabase Postgres schema (18 tables)
+-- Mabi — Supabase Postgres schema (19 tables)
 -- Run this once in your Supabase project (SQL Editor), or let the migration
 -- `create_mabi_tables` do it. The server also works without it, falling
 -- back to the local JSON file.
@@ -34,6 +34,19 @@ do $$
 declare t text;
 begin
   foreach t in array array['settings']
+  loop
+    execute format('create table if not exists public.%I (id text primary key, user_id text, entry_date text, data jsonb not null, updated_at timestamptz not null default now())', t);
+    execute format('create index if not exists %I_user_id_idx on public.%I (user_id)', t, t);
+    execute format('create index if not exists %I_entry_date_idx on public.%I (entry_date)', t, t);
+    execute format('alter table public.%I enable row level security', t);
+  end loop;
+end $$;
+
+-- Parcel deliveries A → B (pickup → drop-off with handover codes + GPS trail)
+do $$
+declare t text;
+begin
+  foreach t in array array['deliveries']
   loop
     execute format('create table if not exists public.%I (id text primary key, user_id text, entry_date text, data jsonb not null, updated_at timestamptz not null default now())', t);
     execute format('create index if not exists %I_user_id_idx on public.%I (user_id)', t, t);

@@ -6,6 +6,8 @@
 // (db.settings, id 'main', synced to Supabase when configured).
 
 import { round2 } from './nutrients.js';
+import { haversineKm } from './market.js';
+import { CITY_BOXES } from './offlineMaps.js';
 
 export function defaultFinanceSettings() {
   return {
@@ -82,6 +84,30 @@ export function deliveredOrders(db, days = 30, now = new Date()) {
   return { list, from, fromStr };
 }
 
+/** Delivered A→B parcels inside the period (their fee is revenue). */
+export function deliveredParcels(db, days = 30, now = new Date()) {
+  const fromStr = dayStr(startOfPeriod(days, now));
+  const list = [];
+  for (const p of db.deliveries || []) {
+    if (p.status !== 'delivered') continue;
+    const at = p.deliveredAt || deliveredAtOf(p);
+    if (!at) continue;
+    if (dayStr(at) >= fromStr) list.push(p);
+  }
+  list.sort((a, b) => String(deliveredAtOf(a)).localeCompare(String(deliveredAtOf(b))));
+  return list;
+}
+
+function nearestCityName(lat, lng) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return '—';
+  let best = null, bestD = Infinity;
+  for (const c of CITY_BOXES) {
+    const d = haversineKm({ lat, lng }, { lat: c.center[0], lng: c.center[1] });
+    if (d != null && d < bestD) { bestD = d; best = c.name; }
+  }
+  return bestD <= 60 ? best : '—';
+}
+
 export function computeFinance(db, days = 30, now = new Date()) {
   const settings = financeSettingsView(ensureFinanceSettings(db));
   const from = startOfPeriod(days, now);
@@ -94,7 +120,7 @@ export function computeFinance(db, days = 30, now = new Date()) {
   for (let i = 0; i < days; i++) {
     const d = new Date(from);
     d.setDate(d.getDate() + i);
-    const cell = { date: dayStr(d), revenue: 0, orders: 0, placed: 0, fees: 0 };
+    const cell = { date: dayStr(d), revenue: 0, orders: 0, placed: 0, fees: 0, parcels: 0 };
     byDay.set(cell.date, cell);
     series.push(cell);
   }
@@ -121,7 +147,9 @@ export function computeFinance(db, days = 30, now = new Date()) {
   }
 
   const { list: delivered } = deliveredOrders(db, days, now);
+  const parcels = deliveredParcels(db, days, now);
   let revenue = 0, fees = 0, subtotal = 0;
+  let parcelsRevenue = 0;
   const payMap = new Map();
   const storeMap = new Map();
   const cityMap = new Map();
@@ -175,12 +203,43 @@ export function computeFinance(db, days = 30, now = new Date()) {
     }
   }
 
+  // Parcels: fee revenue by payment method / city, courier payouts.
+  for (const p of parcels) {
+    const fee = Number(p.fee) || 0;
+    parcelsRevenue += fee;
+    revenue += fee;
+    fees += fee;
+    const d = dayStr(p.deliveredAt || deliveredAtOf(p));
+    const cell = byDay.get(d);
+    if (cell) { cell.revenue += fee; cell.fees += fee; cell.parcels++; }
+    const method = p.paymentMethod || 'Cash on delivery';
+    const pm = bump(payMap, method, () => ({ method, revenue: 0, orders: 0 }));
+    pm.revenue += fee; pm.orders++;
+    const city = nearestCityName(p.dropoff?.lat, p.dropoff?.lng);
+    const ct = bump(cityMap, city, () => ({ city, revenue: 0, orders: 0 }));
+    ct.revenue += fee; ct.orders++;
+    if (p.courierId) {
+      const courier = couriersById.get(p.courierId);
+      const co = bump(courierMap, p.courierId, () => ({
+        courierId: p.courierId,
+        name: courier?.name || p.courierName || '—',
+        phone: courier?.phone || '',
+        city: courier?.city || city,
+        vehicle: courier?.vehicle || '',
+        deliveries: 0, feesCollected: 0, revenue: 0
+      }));
+      co.deliveries++;
+      co.feesCollected += fee;
+      co.revenue += fee;
+    }
+  }
+
   for (const cell of series) {
     cell.revenue = round2(cell.revenue);
     cell.fees = round2(cell.fees);
   }
 
-  const commissionEst = round2(subtotal * settings.commissionPct / 100);
+  const commissionEst = round2((subtotal + parcelsRevenue) * settings.commissionPct / 100);
   const courierPayoutsEst = round2(fees * settings.courierFeeSharePct / 100);
 
   // Current pipeline value (not delivered, not cancelled).
@@ -190,6 +249,14 @@ export function computeFinance(db, days = 30, now = new Date()) {
       pendingValue += Number(o.total) || 0;
       pendingCount++;
       if (o.status === 'pending' && !o.courierId) unassignedPending++;
+    }
+  }
+
+  for (const p of db.deliveries || []) {
+    if (p.status === 'requested' || p.status === 'assigned') {
+      pendingValue += Number(p.fee) || 0;
+      pendingCount++;
+      if (p.status === 'requested') unassignedPending++;
     }
   }
 
@@ -219,7 +286,7 @@ export function computeFinance(db, days = 30, now = new Date()) {
       const h = ageH(o.createdAt);
       if (h > 2) {
         pendingOld.push({
-          code: o.code, status: o.status, city: o.customer?.city || o.storeCity || '—',
+          code: o.code, status: o.status, kind: 'order', city: o.customer?.city || o.storeCity || '—',
           customer: o.customer?.name || '', phone: o.customer?.phone || '',
           total: Number(o.total) || 0, ageHours: h
         });
@@ -234,6 +301,16 @@ export function computeFinance(db, days = 30, now = new Date()) {
           courierName: courier?.name || o.courierName || '—', total: Number(o.total) || 0, ageHours: h
         });
       }
+    }
+  }
+  for (const p of db.deliveries || []) {
+    if (p.status === 'requested' && p.createdAt) {
+      const h = ageH(p.createdAt);
+      if (h > 2) pendingOld.push({
+        code: p.code, status: 'requested', kind: 'parcel',
+        city: p.pickup?.label || '—', customer: p.senderName || '', phone: p.senderPhone || '',
+        total: Number(p.fee) || 0, ageHours: h
+      });
     }
   }
   pendingOld.sort((a, b) => b.ageHours - a.ageHours);
@@ -256,6 +333,8 @@ export function computeFinance(db, days = 30, now = new Date()) {
       subtotal: round2(subtotal),
       deliveryFees: round2(fees),
       ordersDelivered: delivered.length,
+      parcelsDelivered: parcels.length,
+      parcelsRevenue: round2(parcelsRevenue),
       ordersPlaced,
       avgBasket: delivered.length ? round2(revenue / delivered.length) : 0,
       commissionEst,
@@ -310,6 +389,15 @@ export function ordersCsv(db, days = 30, now = new Date()) {
       o.paymentMethod || '', courier?.name || o.courierName || '', o.status
     ].map(csvCell).join(',');
   });
+  for (const p of deliveredParcels(db, days, now)) {
+    const courier = couriersById.get(p.courierId);
+    rows.push([
+      p.deliveredAt || deliveredAtOf(p) || '', p.code || '', 'Parcel (A→B)', nearestCityName(p.dropoff?.lat, p.dropoff?.lng),
+      p.senderName || '', p.senderPhone || '', 1,
+      '0.00', (Number(p.fee) || 0).toFixed(2), (Number(p.fee) || 0).toFixed(2),
+      p.paymentMethod || '', courier?.name || p.courierName || '', p.status
+    ].map(csvCell).join(','));
+  }
   return [head, ...rows].join('\n') + '\n';
 }
 

@@ -22,7 +22,7 @@ export const uid = () => randomUUID();
 const COLLECTIONS = [
   'users', 'foods', 'recipes', 'diaryEntries', 'waterEntries', 'weightEntries',
   'exerciseLogs', 'plannerItems', 'favorites', 'subscriptions', 'dayNotes',
-  'stores', 'storeProducts', 'orders', 'couriers', 'settings'
+  'stores', 'storeProducts', 'orders', 'couriers', 'settings', 'deliveries'
 ];
 
 // Provinces where each seeded food is commonly grown / found in DRC markets.
