@@ -1,0 +1,16 @@
+# ============================================================
+#  Mabi — cPanel upload (.htaccess)
+#  IMPORTANT: these files must sit DIRECTLY in public_html
+#  (or your subfolder / addon domain root) — NOT inside
+#  another folder.
+# ============================================================
+DirectoryIndex index.html
+Options -Indexes
+RewriteEngine On
+# EDIT the port if your Node app uses a different one (default 5001).
+RewriteRule ^api/(.*)$ http://127.0.0.1:5001/api/$1 [P,L]
+# Offline map tile packs served by the Node app (optional: npm run tiles:download)
+RewriteRule ^offline-tiles/(.*)$ http://127.0.0.1:5001/offline-tiles/$1 [P,L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.html [L]
