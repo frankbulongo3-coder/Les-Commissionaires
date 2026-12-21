@@ -179,3 +179,19 @@ Mabi includes a full grocery marketplace:
 - **Data**: new `stores`, `store_products`, `orders`, `couriers` collections
   (also in Supabase via `server/supabase-schema.sql`). Covered by the smoke
   suite (73 checks) including the full courier flow.
+
+### Demo seed (preview / presentations)
+
+Set `MABI_DEMO_SEED=1` before starting the server (first boot on an empty
+database only) to instantly get a working seller → buyer → biker → GPS
+tracking loop:
+
+- **Admin**: `admin@mabi.test` / `admin12345`
+- **Buyer**: `buyer@mabi.test` / `buyer12345` (Kinshasa, Gombe)
+- **Biker**: Jean Mukendi, `+243 810 000 001` / PIN `1234` — **Simulate
+  delivery route** runs *server-side*, so the tracking page keeps updating
+  even if the courier tab is closed.
+- One live `on_the_way` order from Kin Mart Gombe, ready to track by its
+  code + phone `+243 810 100 200`.
+
+Never enable this on a real production deployment.

@@ -4,21 +4,11 @@
 #  (or your subfolder / addon domain root) — NOT inside
 #  another folder.
 # ============================================================
-
-# Always serve index.html for the folder
 DirectoryIndex index.html
-
-# Never show a directory file listing
 Options -Indexes
-
 RewriteEngine On
-
-# --- 1) API proxy -------------------------------------------------------
-# /api/* is forwarded to the Mabi Node server.
 # EDIT the port if your Node app uses a different one (default 5001).
 RewriteRule ^api/(.*)$ http://127.0.0.1:5001/api/$1 [P,L]
-
-# --- 2) App fallback ----------------------------------------------------
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ index.html [L]

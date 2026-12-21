@@ -173,3 +173,86 @@ export function phonesMatch(a, b) {
   if (!na || !nb) return false;
   return na === nb || na.endsWith(nb.slice(-9)) || nb.endsWith(na.slice(-9));
 }
+
+
+// Demo seed (only when MABI_DEMO_SEED=1, e.g. the live preview): creates a
+// demo admin, a demo buyer and one live on-the-way delivery so the full
+// seller -> buyer -> biker -> GPS tracking loop can be tried immediately.
+// Production deployments should NOT set MABI_DEMO_SEED.
+export function seedDemoData(db, uid) {
+  if (!db.users || db.users.length > 0) return false;
+  if (!db.stores?.length || !db.couriers?.length || !db.storeProducts?.length) return false;
+  const r5 = n => Math.round(n * 1e5) / 1e5;
+  const now = Date.now();
+  const iso = t => new Date(t).toISOString();
+  const admin = {
+    id: uid(), name: 'Mabi Admin', email: 'admin@mabi.test',
+    passwordHash: bcrypt.hashSync('admin12345', 10),
+    role: 'admin', plan: 'free', isActive: true,
+    profile: { weightKg: 72, heightCm: 176, age: 32, gender: 'male', activityLevel: 'moderate' },
+    location: null, createdAt: iso(now - 86400000)
+  };
+  const buyer = {
+    id: uid(), name: 'Demo Buyer', email: 'buyer@mabi.test',
+    passwordHash: bcrypt.hashSync('buyer12345', 10),
+    role: 'user', plan: 'free', isActive: true,
+    profile: { weightKg: 65, heightCm: 168, age: 28, gender: 'female', activityLevel: 'light' },
+    location: { provinceId: 'prov-1', province: 'Kinshasa', cityId: 'city-kinshasa', city: 'Kinshasa', communeId: '', commune: 'Gombe' },
+    createdAt: iso(now - 43200000)
+  };
+  db.users.push(admin, buyer);
+
+  const store = db.stores.find(s2 => s2.name.includes('Kin Mart')) || db.stores[0];
+  const prods = db.storeProducts.filter(pr => pr.storeId === store.id);
+  const items = [];
+  const addItem = (slug, qty) => {
+    const pr = prods.find(x => x.slug === slug);
+    if (pr) items.push({ productId: pr.id, foodId: pr.foodId, name: pr.name, qty, unitPrice: pr.price, lineTotal: round2(pr.price * qty) });
+  };
+  addItem('egg', 6);
+  addItem('avocado', 2);
+  addItem('milk', 1);
+  addItem('tomato', 4);
+  const subtotal = round2(items.reduce((sum, i) => sum + i.lineTotal, 0));
+
+  const customer = {
+    name: 'Demo Buyer', phone: '+243 810 100 200', address: '12, avenue de la Nation',
+    province: 'Kinshasa', city: 'Kinshasa', commune: 'Gombe', lat: -4.29, lng: 15.27
+  };
+  const distanceKm = haversineKm({ lat: store.lat, lng: store.lng }, { lat: customer.lat, lng: customer.lng });
+  const deliveryFee = deliveryFeeFor(distanceKm, subtotal);
+  const courier = db.couriers.find(c => String(c.phone).includes('810 000 001')) || db.couriers[0];
+  const at = mins => iso(now - mins * 60000);
+  const id = uid();
+  const order = {
+    id, code: `MAB-${id.slice(0, 6).toUpperCase()}`, userId: buyer.id,
+    storeId: store.id, storeName: store.name, storeCity: store.city,
+    storeLat: store.lat, storeLng: store.lng,
+    customer, items, subtotal, deliveryFee,
+    total: round2(subtotal + deliveryFee),
+    distanceKm, etaMinutes: etaMinutesFor(distanceKm),
+    paymentMethod: 'Mobile Money (M-Pesa)', paymentStatus: 'pending',
+    status: 'on_the_way', courierId: courier.id, courierName: courier.name,
+    note: 'Demo order — follow the biker live on the tracking page!',
+    delivery: {
+      lat: r5(store.lat + (customer.lat - store.lat) * 0.35),
+      lng: r5(store.lng + (customer.lng - store.lng) * 0.35),
+      updatedAt: at(1)
+    },
+    timeline: [
+      { status: 'pending', at: at(18), note: '' },
+      { status: 'confirmed', at: at(15), note: '' },
+      { status: 'preparing', at: at(11), note: '' },
+      { status: 'picked_up', at: at(6), note: `By ${courier.name}` },
+      { status: 'on_the_way', at: at(5), note: `By ${courier.name}` }
+    ],
+    createdAt: at(18), updatedAt: at(1)
+  };
+  courier.currentOrderId = order.id;
+  courier.lat = order.delivery.lat;
+  courier.lng = order.delivery.lng;
+  courier.updatedAt = at(1);
+  if (!Array.isArray(db.orders)) db.orders = [];
+  db.orders.push(order);
+  return true;
+}

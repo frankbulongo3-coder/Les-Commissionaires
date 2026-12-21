@@ -10,7 +10,7 @@ import { randomUUID } from 'crypto';
 import { SEED_FOODS, SEED_EXERCISES, SEED_RECIPES } from './seed.js';
 import { recipeNutrients } from './nutrients.js';
 import { supabaseEnabled, loadFromSupabase, syncToSupabase } from './supabase.js';
-import { seedMarketInto } from './market.js';
+import { seedMarketInto, seedDemoData } from './market.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.join(__dirname, 'data');
@@ -96,6 +96,7 @@ function seedDb(db) {
 
   db.exercises = SEED_EXERCISES.map(e => ({ id: uid(), ...e }));
   seedMarketInto(db, uid);
+  if (process.env.MABI_DEMO_SEED === '1') seedDemoData(db, uid);
   return db;
 }
 
@@ -159,6 +160,9 @@ export async function initDb() {
         db.exercises = SEED_EXERCISES.map(e => ({ id: uid(), ...e }));
       }
       if (seedMarketInto(db, uid)) console.log(`[mabi] Seeded market in Supabase: ${db.stores.length} stores`);
+      if (process.env.MABI_DEMO_SEED === '1' && db.users.length === 0 && seedDemoData(db, uid)) {
+        console.log('[mabi] Demo seed in Supabase: admin + buyer + live delivery');
+      }
       if (migrateRegions(db)) console.log('[mabi] Migrated food regions in Supabase');
       console.log('[mabi] Storage: Supabase Postgres');
       scheduleSupabaseSync(true);
@@ -207,6 +211,10 @@ export function loadDb() {
   if (seedMarketInto(db, uid)) {
     saveDb(true);
     console.log(`[mabi] Seeded market: ${db.stores.length} stores, ${db.storeProducts.length} products, ${db.couriers.length} couriers`);
+  }
+  if (process.env.MABI_DEMO_SEED === '1' && db.users.length === 0 && seedDemoData(db, uid)) {
+    saveDb(true);
+    console.log('[mabi] Demo seed: admin@mabi.test + buyer@mabi.test + one live delivery');
   }
   // Migration: seeded foods from older databases gain province availability.
   if (migrateRegions(db)) saveDb(true);

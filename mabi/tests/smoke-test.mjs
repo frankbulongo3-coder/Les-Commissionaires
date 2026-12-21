@@ -280,6 +280,23 @@ async function main() {
     check('courier marks on_the_way', r.status === 200 && r.data.order.status === 'on_the_way', JSON.stringify(r.data));
     r = await req('POST', `/api/courier/orders/${mktOrder.id}/status`, { token: courierToken, body: { status: 'delivered' } });
     check('courier delivers → payment paid', r.status === 200 && r.data.order.status === 'delivered' && r.data.order.paymentStatus === 'paid');
+    // Second order: server-side GPS simulation moves the biker live
+    r = await req('POST', '/api/market/orders', { body: {
+      storeId: kinStore.id,
+      items: [{ productId: eggProd.id, qty: 1 }],
+      customer: { name: 'Sim Tester', phone: '+243 810 555 012', province: 'Kinshasa', city: 'Kinshasa', commune: 'Gombe', lat: -4.29, lng: 15.27 },
+      paymentMethod: 'Cash on delivery'
+    }});
+    const simOrder = r.data.order || {};
+    r = await req('PATCH', `/api/admin/market/orders/${simOrder.id}`, { token: mktAdminToken, body: { courierId: jean.id, status: 'preparing' } });
+    r = await req('POST', `/api/courier/orders/${simOrder.id}/simulate`, { token: courierToken, body: {} });
+    check('courier starts server-side GPS simulation', r.status === 200 && r.data.simulating === true && r.data.order.status === 'on_the_way', JSON.stringify(r.data?.order?.status));
+    await new Promise(res2 => setTimeout(res2, 4500));
+    r = await req('GET', `/api/market/orders/track?code=${simOrder.code}&phone=${encodeURIComponent('+243 810 555 012')}`);
+    const simPos = r.data.order?.courier;
+    check('tracking shows biker moving (simulation)', r.status === 200 && !!simPos && Math.abs((simPos.lat || 0) - -4.3241) > 0.0005 && Math.abs((simPos.lat || 0) - -4.29) < 0.04, JSON.stringify(simPos));
+    r = await req('POST', `/api/courier/orders/${simOrder.id}/simulate/stop`, { token: courierToken, body: {} });
+    check('courier stops simulation', r.status === 200 && r.data.simulating === false);
   } else {
     results.push('  • market courier flow skipped (no fresh admin token) — covered on fresh installs');
   }

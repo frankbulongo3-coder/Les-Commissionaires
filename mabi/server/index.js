@@ -1122,10 +1122,18 @@ function courierView(c) {
   return safe;
 }
 const STATUS_RANK = { pending: 0, confirmed: 1, preparing: 2, picked_up: 3, on_the_way: 4, delivered: 5, cancelled: 6 };
+// Server-side GPS simulation: the biker keeps moving (and customers keep
+// seeing live positions) even if the courier closes their browser tab.
+const simTimers = new Map();
+function stopSimulation(orderId) {
+  const sim = simTimers.get(orderId);
+  if (sim) { clearInterval(sim.timer); simTimers.delete(orderId); }
+}
 function setOrderStatus(order, status, note = '') {
   order.status = status;
   order.updatedAt = new Date().toISOString();
   order.timeline.push({ status, at: order.updatedAt, note });
+  if (status === 'delivered' || status === 'cancelled') stopSimulation(order.id);
 }
 function restockOrder(order) {
   for (const li of order.items || []) {
@@ -1335,6 +1343,42 @@ app.post('/api/courier/location', courierRequired, (req, res) => {
   }
   saveDb();
   ok(res, { courier: courierView(req.courier) });
+});
+
+// Courier: server-side simulated delivery route (demo / no-GPS fallback).
+// Moves the courier from the store to the customer every 2s (~80s trip);
+// the customer tracking page polls these positions live.
+app.post('/api/courier/orders/:id/simulate', courierRequired, (req, res) => {
+  const order = findById('orders', req.params.id);
+  if (!order || order.courierId !== req.courier.id) return bad(res, 'Order not found for this courier.', 404);
+  if (['delivered', 'cancelled'].includes(order.status)) return bad(res, 'This order is already finished.', 400);
+  const from = (order.storeLat != null && order.storeLng != null) ? [order.storeLat, order.storeLng] : null;
+  const to = (order.customer.lat != null && order.customer.lng != null) ? [order.customer.lat, order.customer.lng] : null;
+  if (!from || !to) return bad(res, 'GPS coordinates are missing for this delivery.', 400);
+  if (STATUS_RANK[order.status] < STATUS_RANK.picked_up) setOrderStatus(order, 'picked_up', `By ${req.courier.name}`);
+  if (STATUS_RANK[order.status] < STATUS_RANK.on_the_way) setOrderStatus(order, 'on_the_way', `By ${req.courier.name}`);
+  stopSimulation(order.id);
+  const TOTAL = 40;
+  let step = 0;
+  const timer = setInterval(() => {
+    step += 1;
+    const p2 = Math.min(1, step / TOTAL);
+    const tIso = new Date().toISOString();
+    req.courier.lat = from[0] + (to[0] - from[0]) * p2;
+    req.courier.lng = from[1] + (to[1] - from[1]) * p2;
+    req.courier.updatedAt = tIso;
+    order.delivery = { lat: req.courier.lat, lng: req.courier.lng, updatedAt: tIso };
+    order.updatedAt = tIso;
+    saveDb();
+    if (p2 >= 1) stopSimulation(order.id);
+  }, 2000);
+  simTimers.set(order.id, { timer });
+  saveDb(true);
+  ok(res, { simulating: true, order });
+});
+app.post('/api/courier/orders/:id/simulate/stop', courierRequired, (req, res) => {
+  stopSimulation(req.params.id);
+  ok(res, { simulating: false });
 });
 
 // Admin: orders management

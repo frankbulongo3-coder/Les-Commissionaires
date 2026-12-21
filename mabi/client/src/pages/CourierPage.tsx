@@ -130,35 +130,21 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
 
   const startSimulation = async () => {
     if (!selected) return;
-    const dest = (selected.customer.lat != null && selected.customer.lng != null)
-      ? [selected.customer.lat, selected.customer.lng] as [number, number]
-      : coordsForCity(selected.customer.city);
-    const from = selected.storeLat != null && selected.storeLng != null
-      ? [selected.storeLat, selected.storeLng] as [number, number]
-      : null;
-    if (!dest || !from) { toast(t('courier.gpsDenied'), 'error'); return; }
-
-    // Walk the status flow to "on the way" first (courier rules)
     try {
-      if (RANK[selected.status] < RANK.picked_up) await api.market.courierSetStatus(selected.id, 'picked_up');
-      if (RANK[selected.status] < RANK.on_the_way) await api.market.courierSetStatus(selected.id, 'on_the_way');
+      // Server-side simulation: the biker keeps moving (and customers keep
+      // seeing live positions) even if this tab is closed.
+      await api.market.courierSimulate(selected.id);
+      setSimulating(true);
+      toast(t('courier.simulating'));
       await loadOrders();
-    } catch { /* continue simulating anyway */ }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t('courier.gpsDenied'), 'error');
+    }
+  };
 
+  const stopSimulationServer = async () => {
+    if (selectedId) await api.market.courierStopSimulate(selectedId).catch(() => {});
     stopSim();
-    setSimulating(true);
-    let step = 0;
-    const TOTAL = 36; // ~90 seconds at 2.5s per ping
-    const tick = async () => {
-      step += 1;
-      const p = Math.min(1, step / TOTAL);
-      const lat = from[0] + (dest[0] - from[0]) * p;
-      const lng = from[1] + (dest[1] - from[1]) * p;
-      try { await api.market.courierLocation(lat, lng); } catch { /* keep going */ }
-      if (p >= 1) stopSim();
-    };
-    void tick();
-    simTimerRef.current = window.setInterval(() => { void tick(); }, 2500);
   };
 
   if (loading) return <Spinner label={t('common.loading')} />;
@@ -265,7 +251,7 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
                   {!simulating ? (
                     <button onClick={() => void startSimulation()} className={`${ghostBtn}`}><Route className="w-4 h-4" /> {t('courier.simulate')}</button>
                   ) : (
-                    <button onClick={stopSim} className="inline-flex items-center gap-2 rounded-xl bg-red-500 hover:bg-red-400 text-white text-sm font-bold px-4 py-2.5 transition">
+                    <button onClick={() => void stopSimulationServer()} className="inline-flex items-center gap-2 rounded-xl bg-red-500 hover:bg-red-400 text-white text-sm font-bold px-4 py-2.5 transition">
                       <Pause className="w-4 h-4" /> {t('courier.simStop')}…
                     </button>
                   )}

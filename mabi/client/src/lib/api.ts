@@ -267,6 +267,10 @@ export const api = {
       courierRequest(`/api/courier/orders/${encodeURIComponent(id)}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
     courierLocation: (lat: number, lng: number) =>
       courierRequest('/api/courier/location', { method: 'POST', body: JSON.stringify({ lat, lng }) }),
+    courierSimulate: (id: string) =>
+      courierRequest(`/api/courier/orders/${encodeURIComponent(id)}/simulate`, { method: 'POST', body: JSON.stringify({}) }),
+    courierStopSimulate: (id: string) =>
+      courierRequest(`/api/courier/orders/${encodeURIComponent(id)}/simulate/stop`, { method: 'POST', body: JSON.stringify({}) }),
     adminOrders: () => request('/api/admin/market/orders'),
     adminUpdateOrder: (id: string, data: Record<string, unknown>) =>
       request(`/api/admin/market/orders/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
