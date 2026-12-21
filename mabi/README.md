@@ -6,9 +6,10 @@ fast logging, barcode lookup, macro & micronutrient tracking, water/weight/exerc
 weekly meal planning with an auto grocery list, adaptive goals, accounts and an admin console.
 
 **Available in French 🇫🇷 and English 🇬🇧** (FR | EN toggle in the navbar — your choice is saved and
-dates/numbers follow the language), with the **complete geography of the DRC**: all **26 provinces →
-179 villes → 1,044 communes**, used for member location (register/profile) and food availability
-filtering — e.g. show the foods available in Kinshasa, Nord-Kivu or Haut-Katanga.
+dates/numbers follow the language), focused on the **big cities of the DRC only**:
+**6 provinces → 8 villes → 49 communes** (Kinshasa, Lubumbashi, Likasi, Kolwezi, Goma, Beni,
+Bukavu, Bunia), used for member location (register/profile), food availability filtering and
+marketplace delivery — e.g. show the foods available in Kinshasa, Nord-Kivu or Haut-Katanga.
 
 This is **not a demo**: every button, form and chart is wired to a real API with persistent storage.
 Register, log meals, weigh in, plan a week — log out and back in and everything is still there.
@@ -69,8 +70,10 @@ npm run build      # production build
   browser language (French → FR, otherwise EN). Every page, modal, toast, nutrient label and date
   respects the chosen language; food/recipe names stay as stored (data, not UI).
 - **Geography dataset** (`server/geography-drc.json`, compacted from the repo's
-  `backend/data/drc-geography.json` — *RDC Localités, 243Comunity, CC BY 4.0*): 26 provinces,
-  179 villes, 1,044 communes (quartiers omitted to keep the payload small).
+  `backend/data/drc-geography.json` — *RDC Localités, 243Comunity, CC BY 4.0*): the full national
+  file (26 provinces, 179 villes, 1,044 communes) is kept, but the API serves **only the big
+  cities** — 6 provinces, 8 villes (Kinshasa, Lubumbashi, Likasi, Kolwezi, Goma, Beni, Bukavu,
+  Bunia), 49 communes — so registration, checkout and delivery stay focused on large towns.
 - **API:** `GET /api/geography/provinces`, `/cities?provinceId=…`, `/communes?cityId=…` (400 with a
   bilingual message when `cityId` is missing), `/search?q=…`. The server resolves and validates
   locations (`resolveLocation`) — a ville must belong to its province, a commune to its ville.
@@ -94,7 +97,7 @@ mabi/
 │   │                  recipes, planner, stats, subscriptions, admin) + static client
 │   ├── db.js          Persistent JSON store (atomic writes), seeded on first run
 │   ├── seed.js        49 verified foods (18 nutrients/100g), 6 recipes, 12 exercises
-│   ├── geography.js   DRC geo indexes + location validation/search (26/179/1,044)
+│   ├── geography.js   Big-city geo indexes + location validation/search (6/8/49)
 │   ├── geography-drc.json  Compacted DRC dataset (243Comunity, CC BY 4.0)
 │   └── nutrients.js   Nutrient scaling + BMR/TDEE/target calculations
 ├── client/
@@ -162,8 +165,8 @@ browser — arrow keys to navigate, Ctrl+P to export a PDF).
 
 Mabi includes a full grocery marketplace:
 
-- **8 seeded supermarkets** across the DRC (Kinshasa/Gombe, Goma, Bukavu,
-  Lubumbashi, Kolwezi, Matadi, Mbuji-Mayi, Kisangani), each stocking the
+- **8 seeded supermarkets** in the big cities (Kinshasa/Gombe, Lubumbashi, Likasi,
+  Kolwezi, Goma, Beni, Bukavu, Bunia), each stocking the
   verified foods with USD prices and live stock levels. Admins manage
   stores, products and couriers from the Admin page (*Marketplace & delivery*).
 - **Ordering**: basket per store → checkout with name/phone/address and the

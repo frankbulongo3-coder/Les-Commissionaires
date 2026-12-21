@@ -7,6 +7,7 @@
 
 import bcrypt from 'bcryptjs';
 import { round2 } from './nutrients.js';
+import { BIG_CITY_NAMES } from './geography.js';
 
 // USD price per serving unit (as defined for each food in seed.js).
 export const PRICE_BY_SLUG = {
@@ -62,22 +63,22 @@ export const SEED_STORES = [
     slugs: [...STAPLES, 'maize-ugali', 'cassava-cooked', 'groundnuts', 'sorghum', 'millet', 'kale-sukuma', 'sweet-potato-orange', 'mango']
   },
   {
-    name: 'Matadi Port Market', province: 'Kongo-Central', city: 'Matadi', commune: 'Matadi',
-    address: 'Boulevard maritime, Matadi', phone: '+243 812 000 600', hours: '06:00 – 20:00',
-    lat: -5.8150, lng: 13.4560, rating: 4.4, deliveryRadiusKm: 20,
-    slugs: [...STAPLES, 'plantain', 'mango', 'papaya', 'cassava-cooked', 'tilapia', 'banana-matoke', 'pineapple', 'avocado']
+    name: 'Katanga Super — Likasi', province: 'Haut-Katanga', city: 'Likasi', commune: 'Likasi',
+    address: 'Avenue du 30 Juin, Likasi', phone: '+243 990 000 600', hours: '07:00 – 21:00',
+    lat: -10.9811, lng: 26.7332, rating: 4.5, deliveryRadiusKm: 25,
+    slugs: [...STAPLES, 'maize-ugali', 'cassava-cooked', 'groundnuts', 'sorghum', 'millet', 'kale-sukuma', 'sweet-potato-orange', 'mango', 'pumpkin-seeds']
   },
   {
-    name: 'Mbuji-Mayi Central', province: 'Kasaï-Oriental', city: 'Mbuji-Mayi', commune: 'Diulu',
-    address: 'Avenue Inga, Diulu', phone: '+243 850 000 700', hours: '06:30 – 21:00',
-    lat: -6.1440, lng: 23.6050, rating: 4.5, deliveryRadiusKm: 25,
-    slugs: [...STAPLES, 'cassava-cooked', 'groundnuts', 'maize-ugali', 'sweet-potato-orange', 'pumpkin', 'mango', 'plantain', 'spinach-amaranth']
-  },
-  {
-    name: 'Kisangani Fresh', province: 'Tshopo', city: 'Kisangani', commune: 'Makiso',
-    address: 'Boulevard de la Tshopo, Makiso', phone: '+243 810 000 800', hours: '06:00 – 20:30',
-    lat: 0.5150, lng: 25.1910, rating: 4.6, deliveryRadiusKm: 25,
+    name: 'Bunia Fresh Market', province: 'Ituri', city: 'Bunia', commune: 'Bunia',
+    address: 'Boulevard du Lac, Bunia', phone: '+243 850 000 700', hours: '06:30 – 21:00',
+    lat: 1.5667, lng: 30.2500, rating: 4.6, deliveryRadiusKm: 25,
     slugs: [...STAPLES, 'plantain', 'banana-matoke', 'papaya', 'pineapple', 'cassava-cooked', 'tilapia', 'avocado', 'pumpkin-seeds', 'mango']
+  },
+  {
+    name: 'Kivu Fresh Market — Beni', province: 'Nord-Kivu', city: 'Beni', commune: 'Beni',
+    address: 'Grande Avenue, Beni', phone: '+243 970 000 800', hours: '06:30 – 21:00',
+    lat: 0.4953, lng: 29.4675, rating: 4.6, deliveryRadiusKm: 25,
+    slugs: [...STAPLES, 'avocado', 'banana-matoke', 'irish-potato', 'sweet-potato-orange', 'pumpkin', 'passion-fruit', 'tree-tomato', 'red-beans-cooked', 'soybeans-tofu', 'kale-sukuma']
   }
 ];
 
@@ -85,7 +86,7 @@ export const SEED_STORES = [
 export const SEED_COURIERS = [
   { name: 'Jean Mukendi', phone: '+243 810 000 001', vehicle: 'Moto', province: 'Kinshasa', city: 'Kinshasa', lat: -4.3000, lng: 15.3000 },
   { name: 'Amina Furaha', phone: '+243 970 000 002', vehicle: 'Moto', province: 'Nord-Kivu', city: 'Goma', lat: -1.6700, lng: 29.2200 },
-  { name: 'Divine Mbuyi', phone: '+243 850 000 003', vehicle: 'Vélo cargo', province: 'Kasaï-Oriental', city: 'Mbuji-Mayi', lat: -6.1400, lng: 23.6000 },
+  { name: 'Divine Mbuyi', phone: '+243 850 000 003', vehicle: 'Vélo cargo', province: 'Ituri', city: 'Bunia', lat: 1.5667, lng: 30.2500 },
   { name: 'Patrick Ilunga', phone: '+243 990 000 004', vehicle: 'Tricycle', province: 'Haut-Katanga', city: 'Lubumbashi', lat: -11.6600, lng: 27.4700 }
 ];
 
@@ -100,7 +101,9 @@ function pseudoStock(seedStr) {
 
 /** Fill empty market collections (stores / products / couriers) with seeds. */
 export function seedMarketInto(db, uid) {
-  if (!Array.isArray(db.stores) || db.stores.length === 0) {
+  const needsReseed = !Array.isArray(db.stores) || db.stores.length === 0 ||
+    db.stores.some(s2 => !BIG_CITY_NAMES.includes(s2.city));
+  if (needsReseed) {
     const now = new Date().toISOString();
     const bySlug = new Map((db.foods || []).map(f => [f.slug, f]));
     const stores = [];
@@ -128,12 +131,18 @@ export function seedMarketInto(db, uid) {
     }
     db.stores = stores;
     db.storeProducts = products;
-    db.couriers = SEED_COURIERS.map(c => ({
-      id: uid(), name: c.name, phone: c.phone, vehicle: c.vehicle,
-      province: c.province, city: c.city, lat: c.lat, lng: c.lng,
-      pinHash: bcrypt.hashSync('1234', 10),
-      available: true, currentOrderId: null, createdAt: now, updatedAt: now
-    }));
+    // Preserve existing couriers (same phone = same person, keeps order links)
+    const oldByPhone = new Map((db.couriers || []).map(c => [String(c.phone).replace(/\D/g, ''), c]));
+    db.couriers = SEED_COURIERS.map(c => {
+      const old = oldByPhone.get(String(c.phone).replace(/\D/g, ''));
+      if (old) return { ...old, name: c.name, vehicle: c.vehicle, province: c.province, city: c.city };
+      return {
+        id: uid(), name: c.name, phone: c.phone, vehicle: c.vehicle,
+        province: c.province, city: c.city, lat: c.lat, lng: c.lng,
+        pinHash: bcrypt.hashSync('1234', 10),
+        available: true, currentOrderId: null, createdAt: now, updatedAt: now
+      };
+    });
     if (!Array.isArray(db.orders)) db.orders = [];
     return true;
   }

@@ -208,9 +208,9 @@ async function main() {
     results.push('  • admin bootstrap skipped (admin already exists) — covered on fresh installs');
   }
 
-  // ---- DRC geography (26 provinces · villes · communes) + user location ----
+  // ---- DRC geography (big cities only: 6 provinces · 8 villes · communes) + user location ----
   r = await req('GET', '/api/geography/provinces');
-  check('GET /api/geography/provinces → 26', r.status === 200 && r.data.provinces?.length === 26);
+  check('GET /api/geography/provinces → 6 big-city provinces', r.status === 200 && r.data.provinces?.length === 6, JSON.stringify((r.data.provinces || []).map(pr => pr.name)));
   const kinshasa = r.data.provinces?.find(pr => pr.name === 'Kinshasa');
   check('Kinshasa province present', !!kinshasa);
   r = await req('GET', `/api/geography/cities?provinceId=${kinshasa.id}`);
@@ -222,6 +222,10 @@ async function main() {
   check('communes without cityId → 400 bilingual', r.status === 400 && /ville/.test(r.data.error || ''));
   r = await req('GET', '/api/geography/search?q=Goma');
   check('geography search Goma', r.status === 200 && r.data.cities?.some(c => c.name === 'Goma'));
+  r = await req('GET', '/api/geography/cities?provinceId=prov-18');
+  check('Haut-Katanga serves only Lubumbashi + Likasi', r.status === 200 && (r.data.cities || []).map(c => c.name).sort().join(',') === 'Likasi,Lubumbashi', JSON.stringify(r.data.cities));
+  r = await req('POST', '/api/auth/register', { body: { name: 'Small Town', email: `small-${stamp}@mabi.local`, password: 'secret123', location: { provinceId: 'prov-15', cityId: 'city-drc-6134' } } });
+  check('unsupported duplicate Beni entry → 400 (big cities only)', r.status === 400, JSON.stringify(r.data));
   // Foods filtered by province: regional + nationwide staples only
   r = await req('GET', '/api/foods?province=Kinshasa&limit=100');
   const kinFoods = r.data.foods || [];

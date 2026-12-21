@@ -1,4 +1,6 @@
-// DRC geography for Mabi: 26 provinces → 179 villes → 1,044 communes.
+// DRC geography for Mabi — big cities only (6 provinces → 8 villes → 49 communes):
+// Kinshasa, Lubumbashi, Likasi, Kolwezi, Goma, Beni, Bukavu, Bunia. The full
+// national dataset stays in geography-drc.json; only the big cities are served.
 // Data: RDC Localités (243Comunity), CC BY 4.0 — same national dataset the
 // Les Commissionaires platform ships (backend/data/drc-geography.json),
 // compacted here to the fields Mabi needs (quartiers omitted).
@@ -12,12 +14,25 @@ const file = path.join(__dirname, 'geography-drc.json');
 
 let cache = null;
 
+// The big towns Mabi serves (one entry per city — the dataset's duplicate
+// "Beni" record city-drc-6134 is intentionally excluded).
+export const BIG_CITY_IDS = new Set([
+  'city-kinshasa', 'city-lubumbashi', 'city-likasi', 'city-kolwezi',
+  'city-goma', 'city-beni', 'city-bukavu', 'city-bunia'
+]);
+export const BIG_CITY_NAMES = [
+  'Kinshasa', 'Lubumbashi', 'Likasi', 'Kolwezi', 'Goma', 'Beni', 'Bukavu', 'Bunia'
+];
+const BIG_CITIES_MSG = 'Ville non desservie / City not served — grandes villes uniquement : Kinshasa, Lubumbashi, Likasi, Kolwezi, Goma, Beni, Bukavu, Bunia.';
+
 export function loadGeography() {
   if (cache) return cache;
   const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const provinces = raw.provinces || [];
-  const cities = raw.cities || [];
-  const communes = raw.communes || [];
+  const allProvinces = raw.provinces || [];
+  const cities = (raw.cities || []).filter(c => BIG_CITY_IDS.has(c.id));
+  const servedProvinceIds = new Set(cities.map(c => c.provinceId));
+  const provinces = allProvinces.filter(pr => servedProvinceIds.has(pr.id));
+  const communes = (raw.communes || []).filter(cm => BIG_CITY_IDS.has(cm.cityId));
 
   const provinceById = new Map(provinces.map(p => [p.id, p]));
   const cityById = new Map(cities.map(c => [c.id, c]));
@@ -75,7 +90,7 @@ export function resolveLocation(input = {}) {
   }
   if (cityId) {
     const picked = geo.cityById.get(cityId) || null;
-    if (!picked) throw new Error('Ville introuvable / City not found.');
+    if (!picked) throw new Error(BIG_CITIES_MSG);
     if (city && city.id !== picked.id) throw new Error('La commune ne appartient pas à cette ville / Commune does not belong to this city.');
     city = picked;
   }

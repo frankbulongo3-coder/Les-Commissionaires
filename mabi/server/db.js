@@ -58,7 +58,7 @@ export function regionsForSlug(slug) {
 }
 
 function emptyDb() {
-  const db = { meta: { seedVersion: 5, createdAt: new Date().toISOString() } };
+  const db = { meta: { seedVersion: 6, createdAt: new Date().toISOString() } };
   for (const c of COLLECTIONS) db[c] = [];
   return db;
 }
