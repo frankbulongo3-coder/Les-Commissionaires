@@ -275,12 +275,9 @@ export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => 
       <div className="border-t border-leaf-50/90">
         <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-4 py-4 sm:px-6 lg:px-8">
           <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-slate-400">{t('footer.partners')}</p>
-          <div className="flex flex-wrap items-start justify-center gap-x-4 gap-y-3">
+          <div className="flex flex-wrap items-center justify-center gap-4">
             {partners.map(p => (
-              <figure key={p.name} className="flex flex-col items-center gap-1.5">
-                <span className="inline-flex items-center justify-center" title={p.name}><img src={`payment/${p.file}`} alt={`${p.name} logo`} className="max-h-7 w-auto max-w-[76px] object-contain" loading="lazy" /></span>
-                <figcaption className="text-[11px] font-bold text-slate-500">{p.name}</figcaption>
-              </figure>
+              <span key={p.name} className="inline-flex items-center justify-center" title={p.name}><img src={`payment/${p.file}`} alt={`${p.name} logo`} className="max-h-7 w-auto max-w-[76px] object-contain" loading="lazy" /></span>
             ))}
           </div>
         </div>
