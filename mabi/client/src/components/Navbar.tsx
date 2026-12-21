@@ -4,16 +4,17 @@ import {
   Target, User, LogOut, Menu, X, ShieldCheck, ChevronDown, Leaf
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLang } from '../i18n';
 
 export type NavigateFn = (tab: string, param?: string, query?: string) => void;
 
-const LINKS: { tab: string; label: string; icon: React.ReactNode }[] = [
-  { tab: 'foods', label: 'Food Database', icon: <Search className="w-4 h-4" /> },
-  { tab: 'diary', label: 'Food Diary', icon: <NotebookPen className="w-4 h-4" /> },
-  { tab: 'recipes', label: 'Recipes', icon: <UtensilsCrossed className="w-4 h-4" /> },
-  { tab: 'planner', label: 'Meal Planner', icon: <CalendarDays className="w-4 h-4" /> },
-  { tab: 'progress', label: 'Progress', icon: <TrendingUp className="w-4 h-4" /> },
-  { tab: 'goals', label: 'Goals', icon: <Target className="w-4 h-4" /> }
+const LINKS: { tab: string; labelKey: string; icon: React.ReactNode }[] = [
+  { tab: 'foods', labelKey: 'nav.foods', icon: <Search className="w-4 h-4" /> },
+  { tab: 'diary', labelKey: 'nav.diary', icon: <NotebookPen className="w-4 h-4" /> },
+  { tab: 'recipes', labelKey: 'nav.recipes', icon: <UtensilsCrossed className="w-4 h-4" /> },
+  { tab: 'planner', labelKey: 'nav.planner', icon: <CalendarDays className="w-4 h-4" /> },
+  { tab: 'progress', labelKey: 'nav.progress', icon: <TrendingUp className="w-4 h-4" /> },
+  { tab: 'goals', labelKey: 'nav.goals', icon: <Target className="w-4 h-4" /> }
 ];
 
 export const Logo: React.FC<{ onClick: () => void; light?: boolean }> = ({ onClick }) => (
@@ -24,6 +25,7 @@ export const Logo: React.FC<{ onClick: () => void; light?: boolean }> = ({ onCli
 
 export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = ({ currentTab, onNavigate }) => {
   const { user, logout, isAdmin } = useAuth();
+  const { t, lang, setLang } = useLang();
   const [menuOpen, setMenuOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
   const userRef = useRef<HTMLDivElement>(null);
@@ -55,7 +57,7 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
                   currentTab === l.tab ? 'bg-leaf-50 text-leaf-800' : 'text-slate-600 hover:text-leaf-800 hover:bg-leaf-50/70'
                 }`}
               >
-                {l.icon}<span>{l.label}</span>
+                {l.icon}<span>{t(l.labelKey)}</span>
               </button>
             ))}
           </nav>
@@ -68,9 +70,20 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
                   currentTab === 'admin' ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
                 }`}
               >
-                <ShieldCheck className="w-4 h-4" /> Admin
+                <ShieldCheck className="w-4 h-4" /> {t('nav.admin')}
               </button>
             )}
+
+            {/* Language: FR / EN */}
+            <div className="flex bg-leaf-50 border border-leaf-200 rounded-xl p-0.5" role="group" aria-label="Language / Langue">
+              {(['fr', 'en'] as const).map(l => (
+                <button
+                  key={l}
+                  onClick={() => setLang(l)}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold uppercase transition ${lang === l ? 'bg-leaf-600 text-white shadow-sm' : 'text-leaf-700 hover:text-leaf-900'}`}
+                >{l}</button>
+              ))}
+            </div>
 
             {user ? (
               <div className="relative" ref={userRef}>
@@ -81,7 +94,7 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
                   <span className="w-8 h-8 rounded-full mabi-gradient-bg text-white text-xs font-extrabold flex items-center justify-center">{initials}</span>
                   <span className="hidden md:block text-left leading-tight">
                     <span className="block text-xs font-bold text-leaf-950 max-w-[110px] truncate">{user.name}</span>
-                    <span className="block text-[10px] font-semibold text-leaf-600 capitalize">{user.plan === 'plus' ? 'Mabi Plus' : user.role === 'guest' ? 'Guest account' : 'Free plan'}</span>
+                    <span className="block text-[10px] font-semibold text-leaf-600 capitalize">{user.plan === 'plus' ? t('nav.plusPlan') : user.role === 'guest' ? t('nav.guestAccount') : t('nav.freePlan')}</span>
                   </span>
                   <ChevronDown className={`w-4 h-4 text-slate-400 transition ${userOpen ? 'rotate-180' : ''}`} />
                 </button>
@@ -92,21 +105,21 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
                       <p className="text-xs text-slate-400 truncate">{user.email}</p>
                     </div>
                     <button onClick={() => go('profile')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-leaf-50 hover:text-leaf-800">
-                      <User className="w-4 h-4" /> My profile & goals
+                      <User className="w-4 h-4" /> {t('nav.myProfile')}
                     </button>
                     <button onClick={() => go('diary')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-leaf-50 hover:text-leaf-800">
-                      <NotebookPen className="w-4 h-4" /> Today's diary
+                      <NotebookPen className="w-4 h-4" /> {t('nav.todayDiary')}
                     </button>
                     {isAdmin && (
                       <button onClick={() => go('admin')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-amber-700 hover:bg-amber-50">
-                        <ShieldCheck className="w-4 h-4" /> Admin dashboard
+                        <ShieldCheck className="w-4 h-4" /> {t('nav.admin')}
                       </button>
                     )}
                     <button
                       onClick={() => { setUserOpen(false); logout(); go('home'); }}
                       className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 border-t border-leaf-50"
                     >
-                      <LogOut className="w-4 h-4" /> Log out
+                      <LogOut className="w-4 h-4" /> {t('nav.logout')}
                     </button>
                   </div>
                 )}
@@ -114,10 +127,10 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
             ) : (
               <>
                 <button onClick={() => go('login')} className="hidden sm:block text-sm font-bold text-leaf-800 hover:text-leaf-600 px-3 py-2">
-                  Log in
+                  {t('nav.login')}
                 </button>
                 <button onClick={() => go('register')} className="mabi-gradient-bg text-white text-sm font-bold px-4 py-2.5 rounded-xl shadow-sm hover:opacity-90 active:scale-[0.98] transition">
-                  Get started — free
+                  {t('nav.freeAccount')}
                 </button>
               </>
             )}
@@ -136,24 +149,24 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
       {menuOpen && (
         <nav className="lg:hidden border-t border-leaf-100 bg-white px-4 py-3 space-y-1">
           <button onClick={() => go('home')} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-leaf-50">
-            <Home className="w-4 h-4 text-leaf-600" /> Home
+            <Home className="w-4 h-4 text-leaf-600" /> {t('nav.menuHome')}
           </button>
           {LINKS.map(l => (
             <button key={l.tab} onClick={() => go(l.tab)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-leaf-50">
-              <span className="text-leaf-600">{l.icon}</span> {l.label}
+              <span className="text-leaf-600">{l.icon}</span> {t(l.labelKey)}
             </button>
           ))}
           {user ? (
             <button onClick={() => go('profile')} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-leaf-50">
-              <User className="w-4 h-4 text-leaf-600" /> My profile
+              <User className="w-4 h-4 text-leaf-600" /> {t('nav.myProfileShort')}
             </button>
           ) : (
             <button onClick={() => go('login')} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-leaf-50">
-              <User className="w-4 h-4 text-leaf-600" /> Log in / Register
+              <User className="w-4 h-4 text-leaf-600" /> {t('nav.loginRegister')}
             </button>
           )}
           <div className="flex items-center gap-2 px-3 pt-2 pb-1 text-[11px] font-semibold text-leaf-700">
-            <Leaf className="w-3.5 h-3.5" /> Eat healthy, eat organic — with Mabi
+            <Leaf className="w-3.5 h-3.5" /> {t('nav.taglineShort')}
           </div>
         </nav>
       )}
@@ -162,12 +175,13 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
 };
 
 export const BottomNav: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = ({ currentTab, onNavigate }) => {
+  const { t } = useLang();
   const items = [
-    { tab: 'home', label: 'Home', icon: Home },
-    { tab: 'foods', label: 'Foods', icon: Search },
-    { tab: 'diary', label: 'Diary', icon: NotebookPen },
-    { tab: 'recipes', label: 'Recipes', icon: UtensilsCrossed },
-    { tab: 'progress', label: 'Progress', icon: TrendingUp }
+    { tab: 'home', labelKey: 'bottom.home', icon: Home },
+    { tab: 'foods', labelKey: 'bottom.foods', icon: Search },
+    { tab: 'diary', labelKey: 'bottom.diary', icon: NotebookPen },
+    { tab: 'recipes', labelKey: 'bottom.recipes', icon: UtensilsCrossed },
+    { tab: 'progress', labelKey: 'bottom.progress', icon: TrendingUp }
   ];
   return (
     <nav className="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-white/97 backdrop-blur border-t border-leaf-100 pb-[env(safe-area-inset-bottom)]">
@@ -191,7 +205,7 @@ export const BottomNav: React.FC<{ currentTab: string; onNavigate: NavigateFn }>
               ) : (
                 <Icon className="w-5 h-5" />
               )}
-              <span>{item.label}</span>
+              <span>{t(item.labelKey)}</span>
               {active && !isCenter && <span className="absolute top-0 w-8 h-0.5 rounded-full bg-leaf-600" />}
             </button>
           );
@@ -201,7 +215,9 @@ export const BottomNav: React.FC<{ currentTab: string; onNavigate: NavigateFn }>
   );
 };
 
-export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => (
+export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => {
+  const { t } = useLang();
+  return (
   <footer className="bg-leaf-950 text-leaf-100">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid gap-10 md:grid-cols-4">
       <div className="md:col-span-2">
@@ -209,34 +225,34 @@ export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => 
           <img src="/logo.png" alt="Mabi" className="h-11 w-auto object-contain" />
         </div>
         <p className="mt-4 text-sm text-leaf-200/80 max-w-sm leading-relaxed">
-          Eat healthy, eat organic. Mabi helps you track calories, macros and micronutrients
-          with a verified food database built for real, wholesome food.
+          {t('footer.text')}
         </p>
       </div>
       <div>
-        <h4 className="text-sm font-extrabold uppercase tracking-wide text-white">Track</h4>
+        <h4 className="text-sm font-extrabold uppercase tracking-wide text-white">{t('footer.track')}</h4>
         <ul className="mt-3 space-y-2 text-sm text-leaf-200/80">
-          <li><button className="hover:text-white" onClick={() => onNavigate('diary')}>Food diary</button></li>
-          <li><button className="hover:text-white" onClick={() => onNavigate('foods')}>Food database</button></li>
-          <li><button className="hover:text-white" onClick={() => onNavigate('goals')}>Calorie & macro goals</button></li>
-          <li><button className="hover:text-white" onClick={() => onNavigate('progress')}>Weight & trends</button></li>
+          <li><button className="hover:text-white" onClick={() => onNavigate('diary')}>{t('footer.diary')}</button></li>
+          <li><button className="hover:text-white" onClick={() => onNavigate('foods')}>{t('footer.database')}</button></li>
+          <li><button className="hover:text-white" onClick={() => onNavigate('goals')}>{t('footer.goals')}</button></li>
+          <li><button className="hover:text-white" onClick={() => onNavigate('progress')}>{t('footer.trends')}</button></li>
         </ul>
       </div>
       <div>
-        <h4 className="text-sm font-extrabold uppercase tracking-wide text-white">Plan & cook</h4>
+        <h4 className="text-sm font-extrabold uppercase tracking-wide text-white">{t('footer.planCook')}</h4>
         <ul className="mt-3 space-y-2 text-sm text-leaf-200/80">
-          <li><button className="hover:text-white" onClick={() => onNavigate('recipes')}>Organic recipes</button></li>
-          <li><button className="hover:text-white" onClick={() => onNavigate('planner')}>Weekly meal planner</button></li>
-          <li><button className="hover:text-white" onClick={() => onNavigate('foods')}>Barcode lookup</button></li>
-          <li><button className="hover:text-white" onClick={() => onNavigate('profile')}>My account</button></li>
+          <li><button className="hover:text-white" onClick={() => onNavigate('recipes')}>{t('footer.recipes')}</button></li>
+          <li><button className="hover:text-white" onClick={() => onNavigate('planner')}>{t('footer.planner')}</button></li>
+          <li><button className="hover:text-white" onClick={() => onNavigate('foods')}>{t('footer.barcode')}</button></li>
+          <li><button className="hover:text-white" onClick={() => onNavigate('profile')}>{t('footer.account')}</button></li>
         </ul>
       </div>
     </div>
     <div className="border-t border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-leaf-200/60">
-        <span>© {new Date().getFullYear()} Mabi. Eat healthy, eat organic.</span>
-        <span>Nutrition values are guides — always check labels and your clinician's advice.</span>
+        <span>{t('footer.rights', { year: new Date().getFullYear() })}</span>
+        <span>{t('footer.disclaimer')}</span>
       </div>
     </div>
   </footer>
-);
+  );
+};

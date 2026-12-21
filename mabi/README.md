@@ -5,6 +5,11 @@ inspired by [MyNetDiary](https://www.mynetdiary.com/) — hero + feature story, 
 fast logging, barcode lookup, macro & micronutrient tracking, water/weight/exercise, recipes,
 weekly meal planning with an auto grocery list, adaptive goals, accounts and an admin console.
 
+**Available in French 🇫🇷 and English 🇬🇧** (FR | EN toggle in the navbar — your choice is saved and
+dates/numbers follow the language), with the **complete geography of the DRC**: all **26 provinces →
+179 villes → 1,044 communes**, used for member location (register/profile) and food availability
+filtering — e.g. show the foods available in Kinshasa, Nord-Kivu or Haut-Katanga.
+
 This is **not a demo**: every button, form and chart is wired to a real API with persistent storage.
 Register, log meals, weigh in, plan a week — log out and back in and everything is still there.
 
@@ -37,7 +42,7 @@ Everyone else can either **register** or tap **Continue as guest** for an instan
 ## Test it
 
 ```bash
-npm run test:api   # boots a throwaway server, runs 48 end-to-end API checks
+npm run test:api   # boots a throwaway server, runs 52 end-to-end API checks (incl. geography)
 npx tsc --noEmit   # type check
 npm run build      # production build
 ```
@@ -47,16 +52,32 @@ npm run build      # production build
 | Route (hash) | What works there |
 |---|---|
 | `#/home` | Marketing home inspired by MyNetDiary: interactive diary preview, live database search, micronutrient explorer, goals teaser calculator, free-tier comparison table, pricing with real Plus checkout (pending → admin confirms), FAQ |
-| `#/foods` | Verified database: search, category chips, organic/verified/favorites filters, nutrient sorting, barcode lookup, add-custom-food form |
+| `#/foods` | Verified database: search, category chips, organic/verified/favorites filters, nutrient sorting, barcode lookup, **province availability filter** (26 DRC provinces + “near me”), add-custom-food form with regional availability picker |
 | `#/food_detail/:slug` | Full nutrition facts (18 nutrients, %DV bars, per-serving/per-100g), portion calculator, add-to-diary, favorite, edit/delete own foods, similar foods |
 | `#/diary?date=YYYY-MM-DD` | Daily diary: calorie ring, macros, meal sections, add via search/barcode camera+manual/recent/favorites/quick entry, edit & delete entries, copy yesterday, day notes, water tracker, exercise log, daily weigh-in |
 | `#/recipes` + `#/recipe_detail/:slug` | Browse/search recipes, create & edit recipes from database ingredients with live macro calculation, log servings to diary, deep-link a recipe into the planner |
 | `#/planner` | Week grid (Mon–Sun × 4 meals): assign foods/recipes, log planned meals into the diary, auto grocery list with tick-off (saved per week), copy/print |
 | `#/progress` | 7/14/30/90-day analytics: streaks, averages, daily bar chart (calories/protein/water, tap a day to open it), SVG weight-trend line, micronutrient averages vs DV, recent-days table, CSV (Plus) + JSON export |
 | `#/goals` | Mifflin–St Jeor calculator: BMR, TDEE, calorie/macro/fibre/water targets, manual calorie override, dietary preferences — saved to your diary |
-| `#/profile` | Edit body/goal/preferences, plan & subscription status, my custom foods, my recipes, favorites, full JSON data export, account deletion |
-| `#/login`, `#/register` | Email/password auth (bcrypt + JWT), guest mode, optional body details at signup |
+| `#/profile` | Edit body/goal/preferences, **DRC location (province → ville → commune cascade)**, plan & subscription status, my custom foods, my recipes, favorites, full JSON data export, account deletion |
+| `#/login`, `#/register` | Email/password auth (bcrypt + JWT), guest mode, optional body details + optional DRC location at signup |
 | `#/admin` | Admin only: platform stats, verify/reject member foods, manage member roles/plans/status, confirm Mabi Plus payment orders |
+
+## Languages (FR / EN) & DRC geography
+
+- **FR/EN switch** in the navbar (saved in `localStorage.mabi_lang`). First visit auto-detects the
+  browser language (French → FR, otherwise EN). Every page, modal, toast, nutrient label and date
+  respects the chosen language; food/recipe names stay as stored (data, not UI).
+- **Geography dataset** (`server/geography-drc.json`, compacted from the repo's
+  `backend/data/drc-geography.json` — *RDC Localités, 243Comunity, CC BY 4.0*): 26 provinces,
+  179 villes, 1,044 communes (quartiers omitted to keep the payload small).
+- **API:** `GET /api/geography/provinces`, `/cities?provinceId=…`, `/communes?cityId=…` (400 with a
+  bilingual message when `cityId` is missing), `/search?q=…`. The server resolves and validates
+  locations (`resolveLocation`) — a ville must belong to its province, a commune to its ville.
+- **Users** optionally save `{province, city, commune}` at register or from Profile; the Foods page
+  then offers a one-tap “near me” filter. Foods carry optional `regions` (province names): listed-region
+  foods plus nationwide staples match `GET /api/foods?province=…`; the food form has a province picker
+  (none selected = available everywhere in the DRC). 24 seeded staples ship with regional availability.
 
 ## Barcode scanner
 
@@ -73,6 +94,8 @@ mabi/
 │   │                  recipes, planner, stats, subscriptions, admin) + static client
 │   ├── db.js          Persistent JSON store (atomic writes), seeded on first run
 │   ├── seed.js        49 verified foods (18 nutrients/100g), 6 recipes, 12 exercises
+│   ├── geography.js   DRC geo indexes + location validation/search (26/179/1,044)
+│   ├── geography-drc.json  Compacted DRC dataset (243Comunity, CC BY 4.0)
 │   └── nutrients.js   Nutrient scaling + BMR/TDEE/target calculations
 ├── client/
 │   ├── index.html, public/ (trimmed Mabi logo, favicon, food photos)
@@ -80,8 +103,9 @@ mabi/
 │       ├── App.tsx            hash router + auth guard
 │       ├── lib/api.ts         typed API client
 │       ├── context/           Auth context (JWT in localStorage)
+│       ├── i18n.tsx           FR/EN dictionary + provider/hooks (nutrient & meal labels)
 │       ├── components/        Navbar/Footer/BottomNav, AddFoodModal (search/scan/recent/custom),
-│       │                      FoodFormModal, shared UI kit (rings, bars, toasts)
+│       │                      FoodFormModal, LocationSelects (province→ville→commune), shared UI kit
 │       └── pages/             Home, Foods, FoodDetail, Diary, Recipes, Planner,
 │                              Progress, Goals, Auth, Profile, Admin
 └── tests/smoke-test.mjs

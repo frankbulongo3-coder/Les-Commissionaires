@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Search, Barcode, Plus, Minus, ScanLine, Loader2, Star, History, PenLine, X } from 'lucide-react';
-import { api, fmt, scaleNutrients, MEAL_LABELS, type Food } from '../lib/api';
+import { api, fmt, scaleNutrients, prettyDate, MEAL_LABELS, type Food } from '../lib/api';
 import { Modal, VerifiedBadge, OrganicBadge, CategoryIcon, categoryTint, fieldCls, labelCls, primaryBtn, useToast } from './ui';
 import { useAuth } from '../context/AuthContext';
+import { useLang } from '../i18n';
 
 type Tab = 'search' | 'barcode' | 'recent' | 'custom';
 
@@ -17,6 +18,7 @@ interface Props {
 
 export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal = 'breakfast', presetFood, onAdded }) => {
   const { user } = useAuth();
+  const { t, locale } = useLang();
   const toast = useToast();
   const [tab, setTab] = useState<Tab>('search');
   const [query, setQuery] = useState('');
@@ -82,7 +84,7 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
     setScanError('');
     const Detector = (window as unknown as { BarcodeDetector?: new (opts?: { formats: string[] }) => { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[]> } }).BarcodeDetector;
     if (!Detector) {
-      setScanError('Live camera scanning is not supported in this browser. Type the barcode digits below instead — lookup works exactly the same.');
+      setScanError(t('diary.scanNoSupport'));
       return;
     }
     try {
@@ -106,7 +108,7 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
       };
       requestAnimationFrame(poll);
     } catch {
-      setScanError('Camera access was denied. Type the barcode digits below instead.');
+      setScanError(t('diary.scanDenied'));
       setScanning(false);
     }
   };
@@ -118,10 +120,10 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
       setBarcodeFood(res.food);
       setSelected(res.food);
       setGrams(res.food.servingGrams || 100);
-      toast('Barcode matched a verified food below.');
+      toast(t('diary.barcodeMatchedToast'));
     } catch (e) {
       setBarcodeFood(null);
-      toast(e instanceof Error ? e.message : 'Barcode not found.', 'error');
+      toast(e instanceof Error ? e.message : t('food.notFoundT'), 'error');
     }
   };
 
@@ -135,33 +137,33 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
     setSaving(true);
     try {
       await api.diary.add({ date, meal, foodId: selected.id, grams: Math.max(1, grams) });
-      toast(`Added ${selected.name} to ${MEAL_LABELS[meal] || meal}.`);
+      toast(t('diary.addedToast', { name: selected.name, meal: t('meal.' + meal) }));
       onAdded?.();
       onClose();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not add food.', 'error');
+      toast(e instanceof Error ? e.message : t('common.tryAgain'), 'error');
     } finally { setSaving(false); }
   };
 
   const addCustom = async () => {
     if (saving) return;
-    if (!custom.name.trim()) return toast('Give your custom entry a name.', 'error');
+    if (!custom.name.trim()) return toast(t('diary.customNameErr'), 'error');
     const per100 = {
       calories: Number(custom.calories) || 0, protein: Number(custom.protein) || 0,
       carbs: Number(custom.carbs) || 0, fat: Number(custom.fat) || 0,
       fiber: Number(custom.fiber) || 0, sugar: Number(custom.sugar) || 0
     };
     if (!per100.calories && !per100.protein && !per100.carbs && !per100.fat) {
-      return toast('Enter at least the calories for this entry (per 100 g).', 'error');
+      return toast(t('diary.customKcalErr'), 'error');
     }
     setSaving(true);
     try {
       await api.diary.add({ date, meal, grams: Math.max(1, Number(custom.grams) || 100), custom: { name: custom.name.trim(), nutrients: per100 } });
-      toast(`Added “${custom.name.trim()}” to ${MEAL_LABELS[meal] || meal}.`);
+      toast(t('diary.customAdded', { name: custom.name.trim(), meal: t('meal.' + meal) }));
       onAdded?.();
       onClose();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not add entry.', 'error');
+      toast(e instanceof Error ? e.message : t('common.tryAgain'), 'error');
     } finally { setSaving(false); }
   };
 
@@ -186,21 +188,21 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
           <span className="text-[11px] text-slate-400">{fmt(food.nutrients.calories)} kcal / 100g</span>
         </span>
       </span>
-      {gramsHint ? <span className="text-[11px] font-bold text-leaf-700 bg-leaf-50 px-2 py-1 rounded-full shrink-0">last: {gramsHint}g</span> : null}
+      {gramsHint ? <span className="text-[11px] font-bold text-leaf-700 bg-leaf-50 px-2 py-1 rounded-full shrink-0">{t('diary.last', { g: gramsHint })}</span> : null}
     </button>
   );
 
   const mealSelect = (
     <div>
-      <label className={labelCls}>Meal</label>
+      <label className={labelCls}>{t('food.meal')}</label>
       <div className="grid grid-cols-4 gap-1.5">
-        {Object.entries(MEAL_LABELS).map(([k, label]) => (
+        {Object.entries(MEAL_LABELS).map(([k]) => (
           <button
             key={k}
             onClick={() => setMeal(k)}
             className={`px-2 py-2 rounded-xl text-xs font-bold border transition ${meal === k ? 'bg-leaf-600 text-white border-leaf-600' : 'border-slate-200 text-slate-600 hover:border-leaf-400'}`}
           >
-            {label}
+            {t('meal.' + k)}
           </button>
         ))}
       </div>
@@ -208,14 +210,14 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
   );
 
   return (
-    <Modal open={open} onClose={() => { stopScan(); onClose(); }} title={presetFood ? 'Add to your diary' : 'Add food to diary'} subtitle={`${MEAL_LABELS[meal] || ''} · ${date}`} wide>
+    <Modal open={open} onClose={() => { stopScan(); onClose(); }} title={presetFood ? t('diary.addToDiaryPreset') : t('diary.addToDiaryTitle')} subtitle={`${t('meal.' + meal)} · ${prettyDate(date, locale)}`} wide>
       {!presetFood && (
         <div className="flex gap-1.5 mb-4 overflow-x-auto no-scrollbar">
           {([
-            ['search', 'Search', Search],
-            ['barcode', 'Barcode', Barcode],
-            ['recent', 'Recent & saved', History],
-            ['custom', 'Quick entry', PenLine]
+            ['search', t('diary.tabSearch'), Search],
+            ['barcode', t('diary.tabBarcode'), Barcode],
+            ['recent', t('diary.tabRecent'), History],
+            ['custom', t('diary.tabCustom'), PenLine]
           ] as [Tab, string, typeof Search][]).map(([key, label, Icon]) => (
             <button
               key={key}
@@ -236,7 +238,7 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-400 w-5 h-5" />
             <input
               autoFocus value={query} onChange={e => setQuery(e.target.value)}
-              placeholder="Search the verified database — try “avocado”, “beans”, “mango”…"
+              placeholder={t('diary.searchPh')}
               className={`${fieldCls} pl-11`}
             />
             {searching && <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-leaf-600" />}
@@ -244,7 +246,7 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
           <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
             {results.map(f => foodRow(f))}
             {!searching && results.length === 0 && (
-              <p className="text-sm text-slate-500 text-center py-6">No matches yet. Try another word, scan a barcode, or use Quick entry.</p>
+              <p className="text-sm text-slate-500 text-center py-6">{t('diary.noMatches2')}</p>
             )}
           </div>
         </div>
@@ -252,13 +254,13 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
 
       {tab === 'barcode' && !presetFood && (
         <div className="space-y-3">
-          <p className="text-sm text-slate-500">Scan the barcode with your camera, or type the digits printed under it. Mabi looks the food up in the verified database instantly.</p>
+          <p className="text-sm text-slate-500">{t('diary.barcodeText')}</p>
           {scanning ? (
             <div className="relative rounded-2xl overflow-hidden bg-black aspect-video">
               <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
-              <button onClick={stopScan} className="absolute top-3 right-3 bg-black/60 text-white rounded-full p-2" aria-label="Stop scanning"><X className="w-4 h-4" /></button>
+              <button onClick={stopScan} className="absolute top-3 right-3 bg-black/60 text-white rounded-full p-2" aria-label={t('diary.stopScan')}><X className="w-4 h-4" /></button>
               <div className="absolute inset-x-8 top-1/2 h-10 -translate-y-1/2 border-2 border-leaf-400 rounded-xl pointer-events-none" />
-              <p className="absolute bottom-3 inset-x-0 text-center text-white text-xs font-bold">Point at a barcode…</p>
+              <p className="absolute bottom-3 inset-x-0 text-center text-white text-xs font-bold">{t('diary.pointBarcode')}</p>
             </div>
           ) : null}
           {scanError && <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">{scanError}</p>}
@@ -270,62 +272,62 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
               inputMode="numeric"
               className={`${fieldCls} flex-1 font-mono`}
             />
-            <button onClick={() => void lookupBarcode(barcode)} className={primaryBtn}><Search className="w-4 h-4" /> Look up</button>
+            <button onClick={() => void lookupBarcode(barcode)} className={primaryBtn}><Search className="w-4 h-4" /> {t('foods.lookup')}</button>
           </div>
           {!scanning && (
             <button onClick={() => void startScan()} className="w-full inline-flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-leaf-300 text-leaf-800 font-bold text-sm py-3 hover:bg-leaf-50 transition">
-              <ScanLine className="w-5 h-5" /> Scan barcode with camera
+              <ScanLine className="w-5 h-5" /> {t('diary.scanBtn')}
             </button>
           )}
           {barcodeFood && (
             <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wide text-leaf-700">Matched food</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-leaf-700">{t('diary.matched')}</p>
               {foodRow(barcodeFood)}
             </div>
           )}
-          <p className="text-[11px] text-slate-400">Tip for testing: try the seeded Mabi barcodes, e.g. <b className="font-mono text-slate-500">6291041500001</b> (avocado) or <b className="font-mono text-slate-500">6291041500049</b> (quinoa).</p>
+          <p className="text-[11px] text-slate-400">{t('diary.barcodeTip')} <b className="font-mono text-slate-500">6291041500001</b> (avocado) · <b className="font-mono text-slate-500">6291041500049</b> (quinoa).</p>
         </div>
       )}
 
       {tab === 'recent' && !presetFood && (
         <div className="space-y-5 max-h-[50vh] overflow-y-auto pr-1">
           <div>
-            <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 mb-2"><History className="w-4 h-4 text-leaf-600" /> Recently logged</h4>
+            <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 mb-2"><History className="w-4 h-4 text-leaf-600" /> {t('diary.recentlyLogged')}</h4>
             {recent.length ? <div className="space-y-2">{recent.map(r => foodRow(r.food, r.lastGrams))}</div>
-              : <p className="text-sm text-slate-500">Nothing logged yet — foods you add will appear here for one-tap re-adding.</p>}
+              : <p className="text-sm text-slate-500">{t('diary.nothingRecent')}</p>}
           </div>
           <div>
-            <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 mb-2"><Star className="w-4 h-4 text-rose-500" /> Favorites</h4>
+            <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 mb-2"><Star className="w-4 h-4 text-rose-500" /> {t('diary.favorites')}</h4>
             {favorites.length ? <div className="space-y-2">{favorites.map(f => foodRow(f))}</div>
-              : <p className="text-sm text-slate-500">Tap the ♥ on any food to save it here.</p>}
+              : <p className="text-sm text-slate-500">{t('diary.noFavorites')}</p>}
           </div>
         </div>
       )}
 
       {tab === 'custom' && !presetFood && (
         <div className="space-y-3">
-          <p className="text-sm text-slate-500">Log a food that isn't in the database yet. Values are <b>per 100 g</b>; we'll scale them to your portion.</p>
+          <p className="text-sm text-slate-500">{t('diary.customText')}</p>
           <div>
-            <label className={labelCls}>What did you eat?</label>
-            <input value={custom.name} onChange={e => setCustom(c => ({ ...c, name: e.target.value }))} placeholder="e.g. Grandma's vegetable soup" className={fieldCls} />
+            <label className={labelCls}>{t('diary.whatEat')}</label>
+            <input value={custom.name} onChange={e => setCustom(c => ({ ...c, name: e.target.value }))} placeholder={t('diary.customPh')} className={fieldCls} />
           </div>
           <div className="grid grid-cols-3 gap-2">
-            {([['calories', 'Calories (kcal)'], ['protein', 'Protein (g)'], ['carbs', 'Carbs (g)'], ['fat', 'Fat (g)'], ['fiber', 'Fiber (g)'], ['sugar', 'Sugar (g)']] as const).map(([key, label]) => (
+            {([['calories', 'nut.calories', 'kcal'], ['protein', 'nut.protein', 'g'], ['carbs', 'nut.carbs', 'g'], ['fat', 'nut.fat', 'g'], ['fiber', 'nut.fiber', 'g'], ['sugar', 'nut.sugar', 'g']] as const).map(([key, labelKey, unit]) => (
               <div key={key}>
-                <label className={labelCls}>{label}</label>
+                <label className={labelCls}>{t(labelKey)} ({unit})</label>
                 <input type="number" min="0" step="any" value={custom[key]} onChange={e => setCustom(c => ({ ...c, [key]: e.target.value }))} placeholder="0" className={fieldCls} />
               </div>
             ))}
           </div>
           <div className="grid grid-cols-2 gap-3 items-end">
             <div>
-              <label className={labelCls}>Portion (g)</label>
+              <label className={labelCls}>{t('diary.portionG')}</label>
               <input type="number" min="1" value={custom.grams} onChange={e => setCustom(c => ({ ...c, grams: e.target.value }))} className={fieldCls} />
             </div>
             {mealSelect}
           </div>
           <button onClick={() => void addCustom()} disabled={saving} className={`${primaryBtn} w-full py-3`}>
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Add to {MEAL_LABELS[meal]}
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} {t('diary.addToMealBtn', { meal: t('meal.' + meal) })}
           </button>
         </div>
       )}
@@ -339,22 +341,22 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
             </span>
             <div className="min-w-0">
               <p className="font-extrabold text-leaf-950 truncate">{selected.name}</p>
-              <p className="text-xs text-slate-400">1 serving ({selected.servingName}) = {selected.servingGrams} g · {fmt(selected.nutrients.calories)} kcal/100g</p>
+              <p className="text-xs text-slate-400">{t('food.oneServing', { serving: selected.servingName, g: selected.servingGrams })} · {fmt(selected.nutrients.calories)} kcal/100g</p>
             </div>
           </div>
 
           <div>
-            <label className={labelCls}>How much did you eat?</label>
+            <label className={labelCls}>{t('diary.howMuch')}</label>
             <div className="flex items-center gap-2">
-              <button onClick={() => setGrams(g => Math.max(1, (g || 0) - 10))} className="w-10 h-11 rounded-xl border border-slate-200 flex items-center justify-center hover:border-leaf-400 text-slate-600" aria-label="Less"><Minus className="w-4 h-4" /></button>
+              <button onClick={() => setGrams(g => Math.max(1, (g || 0) - 10))} className="w-10 h-11 rounded-xl border border-slate-200 flex items-center justify-center hover:border-leaf-400 text-slate-600" aria-label={t('diary.less')}><Minus className="w-4 h-4" /></button>
               <input type="number" min="1" value={grams} onChange={e => setGrams(Math.max(0, Number(e.target.value) || 0))} className={`${fieldCls} text-center font-bold`} />
-              <button onClick={() => setGrams(g => (g || 0) + 10)} className="w-10 h-11 rounded-xl border border-slate-200 flex items-center justify-center hover:border-leaf-400 text-slate-600" aria-label="More"><Plus className="w-4 h-4" /></button>
-              <span className="text-sm font-bold text-slate-400">grams</span>
+              <button onClick={() => setGrams(g => (g || 0) + 10)} className="w-10 h-11 rounded-xl border border-slate-200 flex items-center justify-center hover:border-leaf-400 text-slate-600" aria-label={t('diary.more')}><Plus className="w-4 h-4" /></button>
+              <span className="text-sm font-bold text-slate-400">{t('diary.gramsWord')}</span>
             </div>
             <div className="flex flex-wrap gap-1.5 mt-2">
-              {[['¼ serving', (selected.servingGrams || 100) / 4], ['½ serving', (selected.servingGrams || 100) / 2], ['1 serving', selected.servingGrams || 100], ['100 g', 100], ['200 g', 200]].map(([label, v]) => (
-                <button key={label as string} onClick={() => setGrams(Math.round(v as number))} className={`px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition ${grams === Math.round(v as number) ? 'bg-leaf-600 text-white border-leaf-600' : 'border-leaf-200 text-leaf-800 hover:border-leaf-400'}`}>
-                  {label as string}
+              {([[t('diary.quarterServing'), (selected.servingGrams || 100) / 4], [t('food.halfServing'), (selected.servingGrams || 100) / 2], [t('diary.oneServingShort'), selected.servingGrams || 100], ['100 g', 100], ['200 g', 200]] as [string, number][]).map(([label, v]) => (
+                <button key={label} onClick={() => setGrams(Math.round(v))} className={`px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition ${grams === Math.round(v) ? 'bg-leaf-600 text-white border-leaf-600' : 'border-leaf-200 text-leaf-800 hover:border-leaf-400'}`}>
+                  {label}
                 </button>
               ))}
             </div>
@@ -364,10 +366,10 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
 
           {preview && (
             <div className="grid grid-cols-4 gap-2 text-center">
-              {([['Calories', preview.calories, 'kcal'], ['Protein', preview.protein, 'g'], ['Carbs', preview.carbs, 'g'], ['Fat', preview.fat, 'g']] as const).map(([label, v, unit]) => (
-                <div key={label} className="bg-leaf-50 rounded-xl py-2.5 px-1">
-                  <p className="text-base font-extrabold text-leaf-950 leading-none">{fmt(v, label === 'Calories' ? 0 : 1)}</p>
-                  <p className="text-[10px] font-bold text-slate-400 mt-1">{label} · {unit}</p>
+              {([['food.calories', preview.calories, 'kcal', 0], ['food.protein', preview.protein, 'g', 1], ['food.carbs', preview.carbs, 'g', 1], ['food.fat', preview.fat, 'g', 1]] as const).map(([labelKey, v, unit, dec]) => (
+                <div key={labelKey} className="bg-leaf-50 rounded-xl py-2.5 px-1">
+                  <p className="text-base font-extrabold text-leaf-950 leading-none">{fmt(v, dec)}</p>
+                  <p className="text-[10px] font-bold text-slate-400 mt-1">{t(labelKey)} · {unit}</p>
                 </div>
               ))}
             </div>
@@ -375,7 +377,7 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
 
           <button onClick={() => void addSelected()} disabled={saving || !grams} className={`${primaryBtn} w-full py-3`}>
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-            Add {fmt(grams)} g to {MEAL_LABELS[meal]}
+            {t('diary.addGramsTo', { g: fmt(grams), meal: t('meal.' + meal) })}
           </button>
         </div>
       )}

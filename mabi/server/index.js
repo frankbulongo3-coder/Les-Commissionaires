@@ -11,6 +11,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
 import { loadDb, saveDb, uid, findById, publicUser } from './db.js';
+import { loadGeography, resolveLocation, searchGeography } from './geography.js';
 import {
   NUTRIENT_KEYS, emptyNutrients, cleanNutrients, scaleNutrients, addNutrients,
   round2, calculateGoals, MEALS, MEAL_LABELS, isValidDateStr, todayStr,
@@ -148,6 +149,17 @@ function computeRecipeFields(ingredientsInput) {
   return { ingredients, totals, totalGrams };
 }
 
+function cleanRegions(input) {
+  if (!Array.isArray(input)) return [];
+  const valid = new Map(geo.provinces.map(p => [p.name.toLowerCase(), p.name]));
+  const out = [];
+  for (const r of input) {
+    const name = valid.get(String(r).trim().toLowerCase());
+    if (name && !out.includes(name)) out.push(name);
+  }
+  return out.slice(0, 26);
+}
+
 function slugify(s) {
   return String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'item';
 }
@@ -162,9 +174,14 @@ function uniqueSlug(base) {
 // ---------------------------------------------------------------------------
 // Health & public meta
 // ---------------------------------------------------------------------------
+const geo = loadGeography();
+
 app.get('/api/health', (_req, res) => ok(res, {
   status: 'healthy', service: 'Mabi API', tagline: 'eat healthy, eat organic',
-  counts: { foods: db.foods.length, recipes: db.recipes.length, users: db.users.length },
+  counts: {
+    foods: db.foods.length, recipes: db.recipes.length, users: db.users.length,
+    provinces: geo.counts.provinces, cities: geo.counts.cities, communes: geo.counts.communes
+  },
   timestamp: new Date().toISOString()
 }));
 
@@ -175,8 +192,37 @@ app.get('/api/meta', (_req, res) => ok(res, {
   plans: [
     { id: 'free', name: 'Mabi Free', priceUSD: 0, period: 'forever', features: ['Verified food database', 'Food diary with macros', 'Barcode lookup', 'Water & weight tracker', 'Recipes'] },
     { id: 'plus', name: 'Mabi Plus', priceUSD: 4.99, period: 'per month', features: ['Everything in Free', 'Weekly meal planner & grocery list', 'Micronutrient insights & trends', 'CSV export of your history', 'Priority support'] }
-  ]
+  ],
+  geography: { ...geo.counts, source: geo.source?.attribution || '243Comunity — CC BY 4.0' }
 }));
+
+// ---------------------------------------------------------------------------
+// DRC geography: 26 provinces → villes → communes (cascading selects)
+// ---------------------------------------------------------------------------
+app.get('/api/geography/provinces', (_req, res) => ok(res, { provinces: geo.provinces }));
+
+app.get('/api/geography/cities', (req, res) => {
+  const provinceId = String(req.query.provinceId || '');
+  const provinceName = String(req.query.province || '');
+  let list = geo.cities;
+  if (provinceId) list = geo.citiesByProvince.get(provinceId) || [];
+  else if (provinceName) {
+    const p = geo.provinces.find(x => x.name.toLowerCase() === provinceName.toLowerCase());
+    list = p ? (geo.citiesByProvince.get(p.id) || []) : [];
+  }
+  return ok(res, { cities: list });
+});
+
+app.get('/api/geography/communes', (req, res) => {
+  const cityId = String(req.query.cityId || '');
+  if (!cityId) return bad(res, 'cityId is required — pick a ville first / choisissez d\u2019abord une ville.');
+  return ok(res, { communes: geo.communesByCity.get(cityId) || [] });
+});
+
+app.get('/api/geography/search', (req, res) => {
+  const hits = searchGeography(String(req.query.q || ''), Math.min(30, Number(req.query.limit) || 30));
+  return ok(res, hits);
+});
 
 // One-time admin bootstrap (only while no admin account exists)
 app.get('/api/auth/setup-status', (_req, res) => {
@@ -195,7 +241,12 @@ app.post('/api/auth/setup-admin', (req, res) => {
   return ok(res, { token: signToken(user), user: publicUser(user) }, 201);
 });
 
-function createUser({ name, email, password, role = 'user', profile = {} }) {
+function tryResolveLocation(input) {
+  if (!input || (!input.provinceId && !input.cityId && !input.communeId)) return null;
+  return resolveLocation(input); // throws on inconsistent ids — callers translate to 400
+}
+
+function createUser({ name, email, password, role = 'user', profile = {}, location = null }) {
   const cleanProfile = {
     sex: profile.sex === 'female' ? 'female' : 'male',
     age: Number(profile.age) > 0 ? Number(profile.age) : 30,
@@ -210,6 +261,7 @@ function createUser({ name, email, password, role = 'user', profile = {} }) {
     passwordHash: bcrypt.hashSync(String(password), 10),
     role, isActive: true, plan: 'free',
     profile: cleanProfile,
+    location: location || null,
     targets: calculateGoals(cleanProfile).targets,
     dietaryPreferences: Array.isArray(profile.dietaryPreferences) ? profile.dietaryPreferences : [],
     createdAt: new Date().toISOString()
@@ -229,7 +281,10 @@ app.post('/api/auth/register', (req, res) => {
   const normEmail = String(email).toLowerCase().trim();
   if (db.users.some(u => u.email === normEmail)) return bad(res, 'An account with this email already exists. Try logging in.', 409);
   const goalInput = pickProfile(req.body);
-  const user = createUser({ name, email: normEmail, password, profile: goalInput });
+  let location = null;
+  try { location = tryResolveLocation(req.body.location || {}); }
+  catch (e) { return bad(res, e.message); }
+  const user = createUser({ name, email: normEmail, password, profile: goalInput, location });
   saveDb(true);
   return ok(res, { token: signToken(user), user: publicUser(user) }, 201);
 });
@@ -280,6 +335,10 @@ app.put('/api/auth/profile', authRequired, (req, res) => {
   u.profile = { ...(u.profile || {}), ...changedProfile };
   if (Array.isArray(req.body.dietaryPreferences)) u.dietaryPreferences = req.body.dietaryPreferences;
   if (req.body.targetWeightKg !== undefined) u.profile.targetWeightKg = Number(req.body.targetWeightKg) || null;
+  if (req.body.location !== undefined) {
+    try { u.location = tryResolveLocation(req.body.location || {}); }
+    catch (e) { return bad(res, e.message); }
+  }
   // Recompute targets whenever body metrics change (or explicitly requested).
   u.targets = calculateGoals(u.profile).targets;
   if (req.body.targets && typeof req.body.targets === 'object' && !Object.keys(changedProfile).length) {
@@ -342,6 +401,11 @@ app.get('/api/foods', optionalAuth, (req, res) => {
   if (tag) list = list.filter(f => (f.tags || []).includes(tag));
   if (organic) list = list.filter(f => f.isOrganic);
   if (verifiedOnly) list = list.filter(f => f.verified);
+  // Province availability: foods with no regions are nationwide staples.
+  const province = String(req.query.province || '').trim();
+  if (province && province !== 'All') {
+    list = list.filter(f => !f.regions?.length || f.regions.some(r => r.toLowerCase() === province.toLowerCase()));
+  }
 
   const sort = String(req.query.sort || 'name');
   if (NUTRIENT_KEYS.includes(sort)) list.sort((a, b) => (b.nutrients?.[sort] || 0) - (a.nutrients?.[sort] || 0));
@@ -391,6 +455,7 @@ app.post('/api/foods', authRequired, (req, res) => {
     verified: isAdminUser(req.user) ? !!b.verified : false,
     ownerId: req.user.id,
     tags: Array.isArray(b.tags) ? b.tags.map(t => String(t).trim()).filter(Boolean).slice(0, 12) : [],
+    regions: cleanRegions(b.regions),
     description: String(b.description || '').slice(0, 500),
     nutrients,
     createdAt: new Date().toISOString(),
@@ -414,6 +479,7 @@ function updateFoodHandler(req, res) {
   if (b.isOrganic !== undefined) food.isOrganic = !!b.isOrganic;
   if (b.description !== undefined) food.description = String(b.description).slice(0, 500);
   if (Array.isArray(b.tags)) food.tags = b.tags.map(t => String(t).trim()).filter(Boolean).slice(0, 12);
+  if (Array.isArray(b.regions)) food.regions = cleanRegions(b.regions);
   if (b.nutrients) food.nutrients = cleanNutrients(b.nutrients);
   if (isAdminUser(req.user) && b.verified !== undefined) food.verified = !!b.verified;
   food.updatedAt = new Date().toISOString();
@@ -1038,5 +1104,6 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`  MABI — eat healthy, eat organic`);
   console.log(`  API + web app listening on http://0.0.0.0:${PORT}`);
   console.log(`  Foods: ${db.foods.length} verified · Recipes: ${db.recipes.length} · Users: ${db.users.length}`);
+  console.log(`  DRC geography: ${geo.counts.provinces} provinces · ${geo.counts.cities} villes · ${geo.counts.communes} communes`);
   console.log(`====================================================`);
 });

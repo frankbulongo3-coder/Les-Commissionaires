@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { LangProvider, useLang, getLangFromStorage } from './i18n';
 import { Navbar, BottomNav, Footer, type NavigateFn } from './components/Navbar';
 import { ToastProvider, Spinner, useToast, primaryBtn, ghostBtn } from './components/ui';
 import { Leaf, LogIn, UserPlus, Eye } from 'lucide-react';
@@ -33,17 +34,18 @@ function parseHash(): { route: string; param: string; query: URLSearchParams } {
 
 const LoginGuard: React.FC<{ route: string; onNavigate: NavigateFn }> = ({ route, onNavigate }) => {
   const { continueAsGuest } = useAuth();
+  const { t } = useLang();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const label = route === 'diary' ? 'your food diary' : route === 'planner' ? 'your meal planner' : route === 'progress' ? 'your progress charts' : 'your profile';
+  const label = t(`guard.${route}`);
 
   const guest = async () => {
     setBusy(true);
     try {
       await continueAsGuest();
-      toast('Guest account ready — your data is saved to it.');
+      toast(t('guard.guestReady'));
     } catch {
-      toast('Could not start a guest session. Please try logging in.', 'error');
+      toast(t('guard.loginBtn') + ' — ' + (t('common.tryAgain')), 'error');
     } finally { setBusy(false); }
   };
 
@@ -53,16 +55,15 @@ const LoginGuard: React.FC<{ route: string; onNavigate: NavigateFn }> = ({ route
         <span className="mx-auto w-16 h-16 rounded-3xl mabi-gradient-bg text-white flex items-center justify-center shadow">
           <Leaf className="w-8 h-8" />
         </span>
-        <h1 className="mt-5 text-2xl font-black text-leaf-950">Log in to see {label}</h1>
+        <h1 className="mt-5 text-2xl font-black text-leaf-950">{t('guard.title', { label })}</h1>
         <p className="mt-2 text-sm text-slate-500 leading-relaxed">
-          Mabi keeps every meal, glass of water and weigh-in tied to your account — so your diary is there
-          whenever you return. It takes less than a minute to start.
+          {t('guard.text')}
         </p>
         <div className="mt-6 space-y-2.5">
-          <button onClick={() => onNavigate('login')} className={`${primaryBtn} w-full py-3`}><LogIn className="w-4 h-4" /> Log in</button>
-          <button onClick={() => onNavigate('register')} className={`${ghostBtn} w-full py-3`}><UserPlus className="w-4 h-4" /> Create a free account</button>
+          <button onClick={() => onNavigate('login')} className={`${primaryBtn} w-full py-3`}><LogIn className="w-4 h-4" /> {t('guard.loginBtn')}</button>
+          <button onClick={() => onNavigate('register')} className={`${ghostBtn} w-full py-3`}><UserPlus className="w-4 h-4" /> {t('guard.createBtn')}</button>
           <button onClick={() => void guest()} disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-leaf-300 text-leaf-800 font-bold text-sm py-3 hover:bg-leaf-50 transition disabled:opacity-60">
-            <Eye className="w-4 h-4" /> {busy ? 'Preparing…' : 'Continue as guest'}
+            <Eye className="w-4 h-4" /> {busy ? t('guard.preparing') : t('guard.guestBtn')}
           </button>
         </div>
       </div>
@@ -72,6 +73,7 @@ const LoginGuard: React.FC<{ route: string; onNavigate: NavigateFn }> = ({ route
 
 const AppContent: React.FC = () => {
   const { user, loading } = useAuth();
+  const { t } = useLang();
   const [route, setRoute] = useState(() => parseHash().route);
   const [param, setParam] = useState(() => parseHash().param);
   const [query, setQuery] = useState<URLSearchParams>(() => parseHash().query);
@@ -111,7 +113,7 @@ const AppContent: React.FC = () => {
 
       <main className="flex-1 pb-24 lg:pb-0">
         {loading && PROTECTED.includes(route) ? (
-          <Spinner label="Checking your session…" />
+          <Spinner label={t('guard.checkingSession')} />
         ) : needsLogin ? (
           <LoginGuard route={route} onNavigate={navigate} />
         ) : unknown ? (
@@ -119,9 +121,9 @@ const AppContent: React.FC = () => {
             <span className="mx-auto w-16 h-16 rounded-3xl bg-leaf-50 border border-leaf-100 text-leaf-600 flex items-center justify-center">
               <Leaf className="w-8 h-8" />
             </span>
-            <h1 className="mt-5 text-2xl font-black text-leaf-950">This page sprouted elsewhere</h1>
-            <p className="mt-2 text-sm text-slate-500">The page you're looking for doesn't exist in Mabi. Let's get you back to something fresh.</p>
-            <button onClick={() => navigate('home')} className={`${primaryBtn} mt-6 px-6 py-3`}>Back to home</button>
+            <h1 className="mt-5 text-2xl font-black text-leaf-950">{t('notfound.title')}</h1>
+            <p className="mt-2 text-sm text-slate-500">{t('notfound.text')}</p>
+            <button onClick={() => navigate('home')} className={`${primaryBtn} mt-6 px-6 py-3`}>{t('notfound.home')}</button>
           </div>
         ) : (
           <>
@@ -156,14 +158,15 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { 
     console.error('Mabi render error:', error, info);
   }
   render() {
+    const fr = getLangFromStorage() === 'fr';
     if (this.state.hasError) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-[#f6f8f3] px-4">
           <div className="max-w-md w-full bg-white border border-leaf-100 rounded-3xl p-8 text-center shadow-lg">
             <img src="/logo.png" alt="Mabi" className="h-12 w-auto mx-auto object-contain" />
-            <h1 className="mt-4 text-xl font-black text-leaf-950">Something wilted for a moment</h1>
-            <p className="mt-2 text-sm text-slate-500">The page hit a snag displaying. Your saved diary data is safe on the server — just reload to continue.</p>
-            <button onClick={() => window.location.reload()} className="mt-5 mabi-gradient-bg text-white font-extrabold px-5 py-3 rounded-xl">Reload Mabi</button>
+            <h1 className="mt-4 text-xl font-black text-leaf-950">{fr ? 'Quelque chose a fané un instant' : 'Something wilted for a moment'}</h1>
+            <p className="mt-2 text-sm text-slate-500">{fr ? 'La page a rencontré un souci d’affichage. Vos données du journal sont en sécurité sur le serveur — rechargez simplement pour continuer.' : 'The page hit a snag displaying. Your saved diary data is safe on the server — just reload to continue.'}</p>
+            <button onClick={() => window.location.reload()} className="mt-5 mabi-gradient-bg text-white font-extrabold px-5 py-3 rounded-xl">{fr ? 'Recharger Mabi' : 'Reload Mabi'}</button>
           </div>
         </div>
       );
@@ -176,9 +179,11 @@ export default function App() {
   return (
     <AppErrorBoundary>
       <ToastProvider>
-        <AuthProvider>
-          <AppContent />
-        </AuthProvider>
+        <LangProvider>
+          <AuthProvider>
+            <AppContent />
+          </AuthProvider>
+        </LangProvider>
       </ToastProvider>
     </AppErrorBoundary>
   );

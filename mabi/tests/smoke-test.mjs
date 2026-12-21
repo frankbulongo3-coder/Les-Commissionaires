@@ -208,6 +208,32 @@ async function main() {
     results.push('  • admin bootstrap skipped (admin already exists) — covered on fresh installs');
   }
 
+  // ---- DRC geography (26 provinces · villes · communes) + user location ----
+  r = await req('GET', '/api/geography/provinces');
+  check('GET /api/geography/provinces → 26', r.status === 200 && r.data.provinces?.length === 26);
+  const kinshasa = r.data.provinces?.find(pr => pr.name === 'Kinshasa');
+  check('Kinshasa province present', !!kinshasa);
+  r = await req('GET', `/api/geography/cities?provinceId=${kinshasa.id}`);
+  check('GET cities of Kinshasa', r.status === 200 && r.data.cities?.some(c => c.name === 'Kinshasa'));
+  const kinCity = r.data.cities?.find(c => c.name === 'Kinshasa');
+  r = await req('GET', `/api/geography/communes?cityId=${kinCity.id}`);
+  check('GET communes of Kinshasa (24)', r.status === 200 && r.data.communes?.length === 24);
+  r = await req('GET', '/api/geography/communes');
+  check('communes without cityId → 400 bilingual', r.status === 400 && /ville/.test(r.data.error || ''));
+  r = await req('GET', '/api/geography/search?q=Goma');
+  check('geography search Goma', r.status === 200 && r.data.cities?.some(c => c.name === 'Goma'));
+  // Foods filtered by province: regional + nationwide staples only
+  r = await req('GET', '/api/foods?province=Kinshasa&limit=100');
+  const kinFoods = r.data.foods || [];
+  check('GET foods?province=Kinshasa filters', r.status === 200 && kinFoods.length > 0 && kinFoods.length < 49);
+  // Register with a full DRC location (Nord-Kivu → Goma → Goma)
+  r = await req('POST', '/api/auth/register', { body: { name: 'Geo Tester', email: `geo-${stamp}@mabi.local`, password: 'secret123', location: { provinceId: 'prov-15', cityId: 'city-goma', communeId: 'commune-drc-613101' } } });
+  check('register stores resolved location', r.status === 201 && r.data.user?.location?.province === 'Nord-Kivu' && r.data.user?.location?.city === 'Goma' && r.data.user?.location?.commune === 'Goma', JSON.stringify(r.data.user?.location));
+  const geoToken = r.data.token;
+  r = await req('POST', '/api/auth/register', { body: { name: 'Bad Geo', email: `geo-bad-${stamp}@mabi.local`, password: 'secret123', location: { provinceId: 'prov-15', cityId: 'city-kinshasa' } } });
+  check('inconsistent location → 400', r.status === 400);
+  if (geoToken) await req('DELETE', '/api/auth/me', { token: geoToken }).catch(() => {});
+
   // Cleanup our test user data (keeps the sample database tidy)
   await req('DELETE', '/api/auth/me', { token }).catch(() => {});
   await req('DELETE', '/api/auth/me', { token: guestToken }).catch(() => {});

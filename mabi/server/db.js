@@ -20,8 +20,41 @@ const COLLECTIONS = [
   'exerciseLogs', 'plannerItems', 'favorites', 'subscriptions', 'dayNotes'
 ];
 
+// Provinces where each seeded food is commonly grown / found in DRC markets.
+// Foods not listed here are staples available across the country (regions = []).
+export const FOOD_REGIONS = {
+  'avocado': ['Kongo-Central', 'Équateur', 'Nord-Kivu', 'Sud-Kivu', 'Ituri', 'Tshopo', 'Kwilu'],
+  'kale-sukuma': ['Nord-Kivu', 'Sud-Kivu', 'Haut-Katanga', 'Lualaba', 'Kinshasa'],
+  'spinach-amaranth': ['Nord-Kivu', 'Sud-Kivu', 'Kinshasa', 'Kongo-Central', 'Haut-Katanga'],
+  'sweet-potato-orange': ['Nord-Kivu', 'Sud-Kivu', 'Ituri', 'Maniema', 'Haut-Katanga', 'Kasaï-Central', 'Kasaï-Oriental'],
+  'irish-potato': ['Nord-Kivu', 'Sud-Kivu', 'Ituri', 'Haut-Katanga'],
+  'pumpkin': ['Nord-Kivu', 'Sud-Kivu', 'Haut-Katanga', 'Kasaï-Oriental', 'Kwango'],
+  'beetroot': ['Nord-Kivu', 'Sud-Kivu', 'Haut-Katanga'],
+  'banana-matoke': ['Nord-Kivu', 'Sud-Kivu', 'Ituri', 'Maniema', 'Tshopo', 'Équateur', 'Bas-Uélé'],
+  'plantain': ['Équateur', 'Tshopo', 'Nord-Ubangi', 'Sud-Ubangi', 'Mongala', 'Kongo-Central', 'Kwilu'],
+  'mango': ['Kongo-Central', 'Kwango', 'Kwilu', 'Haut-Katanga', 'Lualaba', 'Kasaï-Oriental'],
+  'papaya': ['Kongo-Central', 'Équateur', 'Tshopo', 'Haut-Katanga', 'Kwilu'],
+  'passion-fruit': ['Nord-Kivu', 'Sud-Kivu', 'Ituri', 'Haut-Katanga'],
+  'pineapple': ['Équateur', 'Tshopo', 'Kongo-Central', 'Nord-Kivu'],
+  'tree-tomato': ['Nord-Kivu', 'Sud-Kivu', 'Ituri'],
+  'sorghum': ['Haut-Katanga', 'Lualaba', 'Haut-Lomami', 'Tanganyika', 'Haut-Uélé', 'Bas-Uélé'],
+  'millet': ['Haut-Katanga', 'Lualaba', 'Tanganyika', 'Kasaï-Central', 'Sankuru'],
+  'maize-ugali': ['Haut-Katanga', 'Lualaba', 'Haut-Lomami', 'Kasaï-Oriental', 'Kasaï-Central', 'Lomami'],
+  'cassava-cooked': ['Kasaï-Oriental', 'Kasaï-Central', 'Kwango', 'Kwilu', 'Équateur', 'Tshopo', 'Sud-Ubangi', 'Mongala'],
+  'red-beans-cooked': ['Nord-Kivu', 'Sud-Kivu', 'Ituri', 'Maniema', 'Haut-Katanga'],
+  'lentils': ['Nord-Kivu', 'Sud-Kivu', 'Haut-Katanga'],
+  'chickpeas': ['Haut-Katanga', 'Lualaba', 'Tanganyika'],
+  'groundnuts': ['Kasaï-Oriental', 'Kasaï-Central', 'Lomami', 'Sankuru', 'Kwango', 'Haut-Katanga'],
+  'tilapia': ['Haut-Katanga', 'Tanganyika', 'Nord-Kivu', 'Sud-Kivu', 'Kongo-Central', 'Équateur', 'Tshopo'],
+  'pumpkin-seeds': ['Nord-Kivu', 'Sud-Kivu', 'Haut-Katanga', 'Kasaï-Oriental']
+};
+
+export function regionsForSlug(slug) {
+  return FOOD_REGIONS[slug] ? [...FOOD_REGIONS[slug]] : [];
+}
+
 function emptyDb() {
-  const db = { meta: { seedVersion: 3, createdAt: new Date().toISOString() } };
+  const db = { meta: { seedVersion: 4, createdAt: new Date().toISOString() } };
   for (const c of COLLECTIONS) db[c] = [];
   return db;
 }
@@ -31,6 +64,7 @@ function seedDb(db) {
   db.foods = SEED_FOODS.map(f => ({
     id: uid(),
     ...f,
+    regions: regionsForSlug(f.slug),
     ownerId: null,
     createdAt: now,
     updatedAt: now
@@ -95,6 +129,15 @@ export function loadDb() {
     db.exercises = SEED_EXERCISES.map(e => ({ id: uid(), ...e }));
     saveDb(true);
   }
+  // Migration: seeded foods from older databases gain province availability.
+  let migrated = false;
+  for (const food of db.foods) {
+    if (!food.ownerId && !Array.isArray(food.regions)) {
+      food.regions = regionsForSlug(food.slug);
+      migrated = true;
+    }
+  }
+  if (migrated) saveDb(true);
   return db;
 }
 

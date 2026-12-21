@@ -4,6 +4,7 @@ import {
   Milk, Drumstick, Droplets, CupSoda, Sparkles
 } from 'lucide-react';
 import { fmt, type Food } from '../lib/api';
+import { useLang } from '../i18n';
 
 // ---- Toast ---------------------------------------------------------------
 interface Toast { id: number; message: string; kind: 'success' | 'error' }
@@ -101,7 +102,9 @@ export const FoodCard: React.FC<{
   onOpen: (food: Food) => void;
   onToggleFavorite?: (food: Food) => void;
   right?: React.ReactNode;
-}> = ({ food, onOpen, onToggleFavorite, right }) => (
+}> = ({ food, onOpen, onToggleFavorite, right }) => {
+  const { t } = useLang();
+  return (
   <div
     onClick={() => onOpen(food)}
     className="group bg-white border border-leaf-100 hover:border-leaf-300 rounded-2xl p-4 cursor-pointer transition hover:shadow-md hover:-translate-y-0.5"
@@ -123,7 +126,7 @@ export const FoodCard: React.FC<{
             </button>
           )}
         </div>
-        <p className="text-[11px] text-slate-400 mt-0.5">{food.category} · per 100 g</p>
+        <p className="text-[11px] text-slate-400 mt-0.5">{food.category} · {t('home.per100g')}</p>
         <div className="flex flex-wrap gap-1 mt-2">
           {food.verified && <VerifiedBadge />}
           {food.isOrganic && <OrganicBadge />}
@@ -143,7 +146,8 @@ export const FoodCard: React.FC<{
       {right}
     </div>
   </div>
-);
+  );
+};
 
 // ---- Progress bars & ring ---------------------------------------------------
 export const ProgressBar: React.FC<{ value: number; max: number; className?: string; barClassName?: string }> = ({
@@ -158,6 +162,7 @@ export const ProgressBar: React.FC<{ value: number; max: number; className?: str
 };
 
 export const CalorieRing: React.FC<{ value: number; max: number; size?: number }> = ({ value, max, size = 128 }) => {
+  const { t } = useLang();
   const stroke = 10;
   const r = (size - stroke) / 2;
   const circ = 2 * Math.PI * r;
@@ -180,19 +185,23 @@ export const CalorieRing: React.FC<{ value: number; max: number; size?: number }
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
         <span className="text-[22px] leading-none font-extrabold text-leaf-950">{fmt(Math.max(0, max - value))}</span>
-        <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mt-1">kcal left</span>
+        <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mt-1">{t('diary.kcalLeft')}</span>
       </div>
     </div>
   );
 };
 
 // ---- Misc -------------------------------------------------------------------
-export const Spinner: React.FC<{ label?: string }> = ({ label = 'Loading…' }) => (
+export const Spinner: React.FC<{ label?: string }> = ({ label }) => {
+  const { t } = useLang();
+  const text = label ?? t('common.loading');
+  return (
   <div className="flex flex-col items-center justify-center py-16 gap-3">
     <div className="w-10 h-10 rounded-full border-[3px] border-leaf-200 border-t-leaf-600 animate-spin" />
-    <p className="text-sm font-semibold text-slate-500">{label}</p>
+    <p className="text-sm font-semibold text-slate-500">{text}</p>
   </div>
-);
+  );
+};
 
 export const EmptyState: React.FC<{ icon?: React.ReactNode; title: string; text?: string; children?: React.ReactNode }> = ({
   icon, title, text, children

@@ -16,6 +16,7 @@ export interface Food {
   verified: boolean;
   ownerId?: string | null;
   tags: string[];
+  regions?: string[];
   description?: string;
   nutrients: Nutrients;
   isFavorite?: boolean;
@@ -51,6 +52,11 @@ export interface UserProfile {
   };
   targets?: { calories: number; protein: number; carbs: number; fat: number; fiber: number; waterMl: number };
   dietaryPreferences?: string[];
+  location?: {
+    provinceId: string | null; province: string | null;
+    cityId: string | null; city: string | null;
+    communeId: string | null; commune: string | null;
+  } | null;
   createdAt?: string;
 }
 
@@ -179,6 +185,13 @@ export const api = {
 
   exportData: () => request('/api/export'),
 
+  geography: {
+    provinces: () => request('/api/geography/provinces'),
+    cities: (provinceId: string) => request(`/api/geography/cities?provinceId=${encodeURIComponent(provinceId)}`),
+    communes: (cityId: string) => request(`/api/geography/communes?cityId=${encodeURIComponent(cityId)}`),
+    search: (q: string) => request(`/api/geography/search?q=${encodeURIComponent(q)}`)
+  },
+
   admin: {
     stats: () => request('/api/admin/stats'),
     users: () => request('/api/admin/users'),
@@ -243,8 +256,15 @@ export function mondayOf(dateStr: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function prettyDate(dateStr: string): string {
-  return new Date(dateStr + 'T12:00:00').toLocaleDateString('en-GB', {
+export function prettyDate(dateStr: string, locale?: string): string {
+  let loc = locale;
+  if (!loc) {
+    try {
+      const saved = localStorage.getItem('mabi_lang');
+      loc = saved === 'en' ? 'en-GB' : saved === 'fr' ? 'fr-FR' : (navigator.language?.toLowerCase().startsWith('fr') ? 'fr-FR' : 'en-GB');
+    } catch { loc = 'fr-FR'; }
+  }
+  return new Date(dateStr + 'T12:00:00').toLocaleDateString(loc, {
     weekday: 'short', day: 'numeric', month: 'short'
   });
 }
