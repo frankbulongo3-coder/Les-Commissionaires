@@ -983,7 +983,7 @@ const FinancePanel: React.FC = () => {
           <>
             <div className="mt-4 grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
               {kpis.map(c => (
-                <div key={c.label} className="rounded-2xl bg-leaf-50/70 border border-leaf-100 p-3.5">
+                <div key={c.label} className="rounded-2xl bg-leaf-50 border border-leaf-100 p-3.5">
                   <div className="flex items-center gap-1.5 text-leaf-700">{c.icon}<span className="text-[11px] font-extrabold uppercase tracking-wide">{c.label}</span></div>
                   <div className="mt-1 text-lg font-black text-leaf-950">{c.value}</div>
                   <div className="text-[11px] text-slate-500">{c.sub}</div>
@@ -1089,7 +1089,7 @@ const FinancePanel: React.FC = () => {
                   {alerts.pendingOld.length === 0 ? <p className="mt-2 text-sm text-slate-400">{t('fin.nonePending')}</p> : (
                     <ul className="mt-2 space-y-2">
                       {alerts.pendingOld.map((o: any) => (
-                        <li key={o.code} className="text-sm rounded-xl bg-amber-50/70 border border-amber-100 px-3 py-2">
+                        <li key={o.code} className="text-sm rounded-xl bg-amber-50 border border-amber-100 px-3 py-2">
                           <span className="font-black text-leaf-950">{o.kind === 'parcel' ? '📦 ' : ''}{o.code}</span>{' '}
                           <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${statusChipClass(o.status)}`}>{t(`market.status.${o.status}`)}</span>
                           <span className="block text-xs text-slate-500">
@@ -1105,7 +1105,7 @@ const FinancePanel: React.FC = () => {
                   {alerts.stuck.length === 0 ? <p className="mt-2 text-sm text-slate-400">{t('fin.noneStuck')}</p> : (
                     <ul className="mt-2 space-y-2">
                       {alerts.stuck.map((o: any) => (
-                        <li key={o.code} className="text-sm rounded-xl bg-amber-50/70 border border-amber-100 px-3 py-2">
+                        <li key={o.code} className="text-sm rounded-xl bg-amber-50 border border-amber-100 px-3 py-2">
                           <span className="font-black text-leaf-950">{o.kind === 'parcel' ? '📦 ' : ''}{o.code}</span>{' '}
                           <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${statusChipClass(o.status)}`}>{t(`market.status.${o.status}`)}</span>
                           <span className="block text-xs text-slate-500">
@@ -1121,7 +1121,7 @@ const FinancePanel: React.FC = () => {
                   {lowStock.items.length === 0 ? <p className="mt-2 text-sm text-slate-400">{t('fin.noneLowStock')}</p> : (
                     <ul className="mt-2 space-y-2">
                       {lowStock.items.slice(0, 8).map((pr: any) => (
-                        <li key={pr.productId} className="text-sm rounded-xl bg-red-50/70 border border-red-100 px-3 py-2 flex items-center justify-between gap-2">
+                        <li key={pr.productId} className="text-sm rounded-xl bg-red-50 border border-red-100 px-3 py-2 flex items-center justify-between gap-2">
                           <span className="min-w-0">
                             <span className="font-bold text-leaf-950 truncate block">{pr.name}</span>
                             <span className="text-xs text-slate-500 truncate block">{pr.storeName} · {pr.city}</span>

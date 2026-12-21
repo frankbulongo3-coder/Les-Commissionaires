@@ -170,7 +170,7 @@ export const OfflineMapsPanel: React.FC = () => {
           const isSaved = !!saved[box.slug];
           const prog = progress[box.slug];
           return (
-            <div key={box.slug} className="rounded-2xl border border-leaf-100 bg-leaf-50/50 p-3.5">
+            <div key={box.slug} className="rounded-2xl border border-leaf-100 bg-leaf-50 p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-leaf-950">{box.name}</span>
                 {bundled ? (
@@ -180,7 +180,7 @@ export const OfflineMapsPanel: React.FC = () => {
                     <CheckCircle2 className="w-3.5 h-3.5" /> {t('offline.saved')}
                   </span>
                 ) : (
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-500">{t('offline.notDownloaded')}</span>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-500">{t('offline.notDownloaded')}</span>
                 )}
               </div>
               <p className="mt-0.5 text-xs text-slate-500">

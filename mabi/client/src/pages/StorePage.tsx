@@ -136,12 +136,12 @@ export const StorePage: React.FC<{ storeId: string; onNavigate: NavigateFn }> = 
                       <Minus className="w-4 h-4" />
                     </button>
                     <span className="min-w-[28px] text-center font-black text-leaf-950">{qty}</span>
-                    <button onClick={() => add(p)} disabled={qty >= p.stock} className="w-8 h-8 rounded-lg bg-white border border-leaf-200 flex items-center justify-center text-leaf-800 hover:bg-leaf-100 disabled:opacity-40" aria-label="+">
+                    <button onClick={() => add(p)} disabled={qty >= p.stock} className="w-8 h-8 rounded-lg bg-white border border-leaf-200 flex items-center justify-center text-leaf-800 hover:bg-leaf-100 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed" aria-label="+">
                       <Plus className="w-4 h-4" />
                     </button>
                   </div>
                 ) : (
-                  <button onClick={() => add(p)} disabled={out} className="inline-flex items-center gap-1.5 rounded-xl bg-leaf-600 hover:bg-leaf-500 disabled:opacity-40 text-white text-sm font-bold px-4 py-2 transition active:scale-[0.97]">
+                  <button onClick={() => add(p)} disabled={out} className="inline-flex items-center gap-1.5 rounded-xl bg-leaf-600 hover:bg-leaf-500 disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-white text-sm font-bold px-4 py-2 transition active:scale-[0.97]">
                     <ShoppingBasket className="w-4 h-4" /> {t('market.addToCart')}
                   </button>
                 )}

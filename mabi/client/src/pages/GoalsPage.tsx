@@ -187,7 +187,7 @@ export const GoalsPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
         <aside className="space-y-4 lg:sticky lg:top-24">
           <section className="bg-leaf-950 text-white rounded-[28px] p-6 shadow-xl">
             <h2 className="font-extrabold flex items-center gap-2"><Flame className="w-5 h-5 text-lime-300" /> {t('goals.prescription')}</h2>
-            <div className="mt-4 text-center bg-white/10 rounded-3xl py-5">
+            <div className="mt-4 text-center bg-leaf-800 rounded-3xl py-5">
               <p className="text-4xl font-black">{fmt(manualCalories ? Number(manualCalories) : tg.calories)}</p>
               <p className="text-xs font-bold text-white/60 mt-1">{t('goals.kcalDay')}{manualCalories ? ` (${t('goals.yourOverride')})` : ''}</p>
               {result && <p className="text-[11px] text-white/50 mt-1">{t('goals.maintenanceLine', { tdee: fmt(result.tdee), bmr: fmt(result.bmr) })}</p>}
@@ -207,14 +207,14 @@ export const GoalsPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
                       <span className="text-white/70">{t(labelKey)}{!isFiber && <span className="text-white/40"> · {fmt(kcalShare * 100)}%</span>}</span>
                       <span>{fmt(v)} {unit}</span>
                     </div>
-                    <div className="h-2 bg-white/10 rounded-full mt-1.5 overflow-hidden">
+                    <div className="h-2 bg-leaf-800 rounded-full mt-1.5 overflow-hidden">
                       <div className={`h-full ${bar} rounded-full transition-all`} style={{ width: `${isFiber ? Math.min(100, (v / Math.max(1, tg.fiber)) * 100) : Math.min(100, kcalShare * 100)}%` }} />
                     </div>
                   </div>
                 );
               })}
             </div>
-            <div className="mt-5 flex items-center gap-3 bg-white/10 rounded-2xl px-4 py-3">
+            <div className="mt-5 flex items-center gap-3 bg-leaf-800 rounded-2xl px-4 py-3">
               <Droplets className="w-6 h-6 text-sky-300 shrink-0" />
               <div>
                 <p className="font-extrabold leading-none">{fmt(tg.waterMl)} ml <span className="text-xs font-bold text-white/60">{t('goals.waterPerDay')}</span></p>

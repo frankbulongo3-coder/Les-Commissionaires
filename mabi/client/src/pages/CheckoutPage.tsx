@@ -200,14 +200,14 @@ export const CheckoutPage: React.FC<{ storeId: string; onNavigate: NavigateFn }>
               </div>
               <div>
                 <label className={labelCls}>{t('checkout.city')}</label>
-                <select value={cityId} onChange={e => { setCityId(e.target.value); setCommuneId(''); }} disabled={!provinceId} className={`${fieldCls} disabled:opacity-50`}>
+                <select value={cityId} onChange={e => { setCityId(e.target.value); setCommuneId(''); }} disabled={!provinceId} className={`${fieldCls} disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed`}>
                   <option value="">—</option>
                   {cities.map(c => <option key={c.id} value={c.name || c.id}>{c.name}</option>)}
                 </select>
               </div>
               <div className="sm:col-span-2">
                 <label className={labelCls}>{t('checkout.commune')}</label>
-                <select value={communeId} onChange={e => setCommuneId(e.target.value)} disabled={!cityId} className={`${fieldCls} disabled:opacity-50`}>
+                <select value={communeId} onChange={e => setCommuneId(e.target.value)} disabled={!cityId} className={`${fieldCls} disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed`}>
                   <option value="">—</option>
                   {communes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
@@ -248,7 +248,7 @@ export const CheckoutPage: React.FC<{ storeId: string; onNavigate: NavigateFn }>
 
         {/* Summary */}
         <aside className="bg-white border border-leaf-100 rounded-3xl shadow-sm overflow-hidden lg:sticky lg:top-24">
-          <div className="px-5 py-4 bg-leaf-50/70 border-b border-leaf-100 font-black text-leaf-950">{t('track.summary')}</div>
+          <div className="px-5 py-4 bg-leaf-50 border-b border-leaf-100 font-black text-leaf-950">{t('track.summary')}</div>
           <ul className="divide-y divide-leaf-50 max-h-72 overflow-y-auto">
             {lines.map(({ product, qty }) => (
               <li key={product.id} className="px-5 py-2.5 flex items-center gap-2 text-sm">

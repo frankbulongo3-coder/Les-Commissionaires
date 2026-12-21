@@ -306,7 +306,7 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
           {/* Selected delivery */}
           {selected && (
             <div className="bg-white border border-leaf-100 rounded-3xl shadow-sm overflow-hidden animate-fade-up">
-              <div className="px-5 py-4 bg-leaf-50/70 border-b border-leaf-100 flex flex-wrap items-center justify-between gap-2">
+              <div className="px-5 py-4 bg-leaf-50 border-b border-leaf-100 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-lg font-black text-leaf-950">{selected.code}</p>
                   <p className="text-xs text-slate-500">{selected.storeName}</p>

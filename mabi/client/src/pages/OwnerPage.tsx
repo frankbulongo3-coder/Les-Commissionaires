@@ -101,7 +101,7 @@ const OrderCard: React.FC<{
             value={order.courierId || ''}
             disabled={busy || terminal}
             onChange={e => onPatch(order, { courierId: e.target.value || null })}
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold disabled:opacity-60"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
           >
             <option value="">{t('owner.noCourier')}</option>
             {couriers.map(c => {
@@ -119,7 +119,7 @@ const OrderCard: React.FC<{
             value={order.status}
             disabled={busy}
             onChange={e => onPatch(order, { status: e.target.value })}
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold disabled:opacity-60"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
           >
             {ORDER_STATUSES.map(s2 => <option key={s2} value={s2}>{t(`market.status.${s2}`)}</option>)}
           </select>
@@ -136,7 +136,7 @@ const OrderCard: React.FC<{
           <button
             disabled={busy}
             onClick={() => onPatch(order, { status: next.status })}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 text-white text-sm font-bold px-3.5 py-2.5 transition disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 text-white text-sm font-bold px-3.5 py-2.5 transition disabled:cursor-not-allowed"
           >
             <Check className="w-4 h-4" /> {t(next.labelKey)}
           </button>
@@ -161,7 +161,7 @@ const OrderCard: React.FC<{
           <button
             disabled={busy}
             onClick={() => { if (window.confirm(t('owner.cancelOrder'))) onPatch(order, { status: 'cancelled' }); }}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-xl text-red-600 hover:bg-red-50 text-sm font-bold px-3 py-2.5 transition disabled:opacity-60"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-xl text-red-600 hover:bg-red-50 text-sm font-bold px-3 py-2.5 transition disabled:cursor-not-allowed"
           >
             <X className="w-4 h-4" /> {t('owner.cancelOrder')}
           </button>
@@ -214,15 +214,15 @@ const ProductRow: React.FC<{
           <input value={price} disabled={busy} onChange={e => setPrice(e.target.value)} inputMode="decimal" aria-label={t('owner.price')} className={`${fieldCls} !py-2 pl-7`} />
         </label>
         <div className="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-white">
-          <button disabled={busy} onClick={() => { const v = Math.max(0, (parseInt(stock, 10) || 0) - 1); setStock(String(v)); void save(price, String(v)); }} className="px-2.5 py-2.5 hover:bg-slate-50 disabled:opacity-50" aria-label="-1">
+          <button disabled={busy} onClick={() => { const v = Math.max(0, (parseInt(stock, 10) || 0) - 1); setStock(String(v)); void save(price, String(v)); }} className="px-2.5 py-2.5 hover:bg-slate-50 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed" aria-label="-1">
             <Minus className="w-4 h-4" />
           </button>
           <input value={stock} disabled={busy} onChange={e => setStock(e.target.value)} inputMode="numeric" aria-label={t('owner.stock')} className="w-14 text-center text-sm font-bold py-2 outline-none" />
-          <button disabled={busy} onClick={() => { const v = (parseInt(stock, 10) || 0) + 1; setStock(String(v)); void save(price, String(v)); }} className="px-2.5 py-2.5 hover:bg-slate-50 disabled:opacity-50" aria-label="+1">
+          <button disabled={busy} onClick={() => { const v = (parseInt(stock, 10) || 0) + 1; setStock(String(v)); void save(price, String(v)); }} className="px-2.5 py-2.5 hover:bg-slate-50 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed" aria-label="+1">
             <Plus className="w-4 h-4" />
           </button>
         </div>
-        <button disabled={busy} onClick={() => void save(price, stock)} className="w-10 h-10 rounded-xl bg-slate-950 hover:bg-slate-800 text-white flex items-center justify-center disabled:opacity-60" title={t('common.save')}>
+        <button disabled={busy} onClick={() => void save(price, stock)} className="w-10 h-10 rounded-xl bg-slate-950 hover:bg-slate-800 text-white flex items-center justify-center disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed" title={t('common.save')}>
           <Check className="w-5 h-5" />
         </button>
         <button disabled={busy} onClick={() => onDelete(product)} className="w-10 h-10 rounded-xl text-slate-300 hover:text-red-500 hover:bg-red-50 flex items-center justify-center transition" title={t('owner.deleteProduct')}>
@@ -331,7 +331,7 @@ const ShopForm: React.FC<{
         </button>
       </div>
       <div className="sm:col-span-2">
-        <button disabled={busy || !form.name.trim()} className="inline-flex items-center gap-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-white text-sm font-bold px-5 py-3 transition disabled:opacity-60">
+        <button disabled={busy || !form.name.trim()} className="inline-flex items-center gap-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-white text-sm font-bold px-5 py-3 transition disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed">
           <StoreIcon className="w-4 h-4" /> {creating ? t('owner.createShop') : t('owner.saveShop')}
         </button>
       </div>
@@ -536,13 +536,13 @@ export const OwnerPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
               [Package, t('owner.tabOrders')],
               [Wallet, t('owner.tabMoney')]
             ].map(([Icon, label]: any) => (
-              <div key={label} className="rounded-2xl bg-white/5 border border-white/10 p-4 flex items-center gap-3">
+              <div key={label} className="rounded-2xl bg-slate-900 border border-slate-700 p-4 flex items-center gap-3">
                 <span className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center"><Icon className="w-5 h-5" /></span>
                 <span className="font-bold">{label}</span>
               </div>
             ))}
           </div>
-          <button disabled={activating} onClick={() => void activate()} className="relative mt-7 inline-flex items-center gap-2 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-6 py-3.5 transition disabled:opacity-60">
+          <button disabled={activating} onClick={() => void activate()} className="relative mt-7 inline-flex items-center gap-2 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-6 py-3.5 transition disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed">
             <StoreIcon className="w-5 h-5" /> {activating ? t('common.loading') : t('owner.activateBtn')}
           </button>
           <p className="relative mt-3 text-xs text-slate-400">{t('owner.linkExistingNeed')}</p>
@@ -628,14 +628,14 @@ export const OwnerPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
                 <ExternalLink className="w-4 h-4" /> {t('owner.viewStore')}
               </button>
             )}
-            <button onClick={() => void load(selectedStoreId, days)} disabled={loading} className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-sm font-bold px-3.5 py-2.5 transition disabled:opacity-60">
+            <button onClick={() => void load(selectedStoreId, days)} disabled={loading} className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm font-bold px-3.5 py-2.5 transition disabled:cursor-not-allowed">
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> {t('owner.refresh')}
             </button>
           </div>
         </div>
 
         {isAdmin && (
-          <p className="relative mt-4 text-xs font-bold bg-amber-500/15 border border-amber-400/30 text-amber-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2">
+          <p className="relative mt-4 text-xs font-bold bg-amber-950 border border-amber-700 text-amber-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 shrink-0" /> {t('owner.adminMode')}
           </p>
         )}
@@ -655,12 +655,12 @@ export const OwnerPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
       </header>
 
       {/* Tabs */}
-      <nav className="sticky top-16 z-30 mt-3 bg-slate-950/95 backdrop-blur rounded-2xl p-1.5 flex gap-1 overflow-x-auto shadow-lg">
+      <nav className="sticky top-16 z-30 mt-3 bg-slate-950 backdrop-blur rounded-2xl p-1.5 flex gap-1 overflow-x-auto shadow-lg">
         {tabs.map(tabItem => (
           <button
             key={tabItem.id}
             onClick={() => setTab(tabItem.id)}
-            className={`relative flex-1 min-w-[108px] inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-sm font-bold transition ${tab === tabItem.id ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}
+            className={`relative flex-1 min-w-[108px] inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-sm font-bold transition ${tab === tabItem.id ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`}
           >
             {tabItem.icon} {tabItem.label}
             {!!tabItem.badge && (
@@ -715,7 +715,7 @@ export const OwnerPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
                               <p className="text-xs text-slate-400 truncate">{o.storeName} · {money(o.total)} · {t(`market.status.${o.status}`)}</p>
                             </div>
                             {next && (
-                              <button disabled={busyOrderId === o.id} onClick={() => void patchOrder(o, { status: next.status })} className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-slate-950 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 transition disabled:opacity-60">
+                              <button disabled={busyOrderId === o.id} onClick={() => void patchOrder(o, { status: next.status })} className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-slate-950 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 transition disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed">
                                 <Check className="w-3.5 h-3.5" /> {t(next.labelKey)}
                               </button>
                             )}
@@ -814,7 +814,7 @@ export const OwnerPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
                   </div>
                   <div><label className={labelCls}>{t('owner.price')}</label><input required value={newProduct.price} onChange={e => setNewProduct(f => ({ ...f, price: e.target.value }))} inputMode="decimal" className={fieldCls} /></div>
                   <div><label className={labelCls}>{t('owner.stock')}</label><input required value={newProduct.stock} onChange={e => setNewProduct(f => ({ ...f, stock: e.target.value }))} inputMode="numeric" className={fieldCls} /></div>
-                  <button disabled={!newProduct.foodId} className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-white text-sm font-bold px-4 py-2.5 transition disabled:opacity-60">
+                  <button disabled={!newProduct.foodId} className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-white text-sm font-bold px-4 py-2.5 transition disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed">
                     <Plus className="w-4 h-4" /> {t('owner.addProduct')}
                   </button>
                 </form>
@@ -971,7 +971,7 @@ export const OwnerPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
                     </h2>
                     <p className="mt-1.5 text-sm text-slate-500">{t('owner.shopText')}</p>
                   </div>
-                  <button disabled={busyShop} onClick={() => void toggleOpen()} className={`text-xs font-extrabold px-3 py-2 rounded-full border transition disabled:opacity-60 ${store.isOpen === false ? 'bg-red-50 text-red-600 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+                  <button disabled={busyShop} onClick={() => void toggleOpen()} className={`text-xs font-extrabold px-3 py-2 rounded-full border transition disabled:cursor-not-allowed ${store.isOpen === false ? 'bg-red-50 text-red-600 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
                     {store.isOpen === false ? t('owner.closedNow') : t('owner.openNow')}
                   </button>
                 </div>
@@ -987,7 +987,7 @@ export const OwnerPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
                     <ExternalLink className="w-4 h-4" /> {t('owner.viewStore')}
                   </button>
                   {isAdmin && (
-                    <button onClick={() => onNavigate('admin')} className="mt-2 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-sm font-bold px-4 py-2.5 transition">
+                    <button onClick={() => onNavigate('admin')} className="mt-2 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm font-bold px-4 py-2.5 transition">
                       <ShieldCheck className="w-4 h-4" /> {t('nav.admin')}
                     </button>
                   )}

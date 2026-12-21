@@ -174,7 +174,7 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
       key={food.id}
       onClick={() => { pick(food); if (gramsHint) setGrams(gramsHint); }}
       className={`w-full flex items-center gap-3 text-left p-3 rounded-2xl border transition ${
-        selected?.id === food.id ? 'border-leaf-500 bg-leaf-50' : 'border-leaf-100 hover:border-leaf-300 hover:bg-leaf-50/60'
+        selected?.id === food.id ? 'border-leaf-500 bg-leaf-50' : 'border-leaf-100 hover:border-leaf-300 hover:bg-leaf-50'
       }`}
     >
       <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${categoryTint(food.category)}`}>
@@ -258,7 +258,7 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
           {scanning ? (
             <div className="relative rounded-2xl overflow-hidden bg-black aspect-video">
               <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
-              <button onClick={stopScan} className="absolute top-3 right-3 bg-black/60 text-white rounded-full p-2" aria-label={t('diary.stopScan')}><X className="w-4 h-4" /></button>
+              <button onClick={stopScan} className="absolute top-3 right-3 bg-black text-white rounded-full p-2" aria-label={t('diary.stopScan')}><X className="w-4 h-4" /></button>
               <div className="absolute inset-x-8 top-1/2 h-10 -translate-y-1/2 border-2 border-leaf-400 rounded-xl pointer-events-none" />
               <p className="absolute bottom-3 inset-x-0 text-center text-white text-xs font-bold">{t('diary.pointBarcode')}</p>
             </div>

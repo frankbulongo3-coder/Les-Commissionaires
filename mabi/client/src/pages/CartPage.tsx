@@ -81,7 +81,7 @@ export const CartPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) =
       <div className="mt-6 space-y-5">
         {groups.map(g => (
           <section key={g.store.id} className="bg-white border border-leaf-100 rounded-3xl shadow-sm overflow-hidden animate-fade-up">
-            <header className="px-5 py-4 bg-leaf-50/70 border-b border-leaf-100 flex flex-wrap items-center justify-between gap-2">
+            <header className="px-5 py-4 bg-leaf-50 border-b border-leaf-100 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-black text-leaf-950">{g.store.name}</h2>
                 <p className="text-xs text-slate-500">{g.store.city}, {g.store.province} · {t('market.itemsCount', { n: g.count })}</p>
@@ -102,7 +102,7 @@ export const CartPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) =
                       <Minus className="w-4 h-4" />
                     </button>
                     <span className="min-w-[28px] text-center font-black text-leaf-950">{qty}</span>
-                    <button onClick={() => setQty(g.store.id, product.id, Math.min(product.stock, qty + 1))} disabled={qty >= product.stock} className="w-8 h-8 rounded-lg bg-white border border-leaf-200 flex items-center justify-center text-leaf-800 hover:bg-leaf-100 disabled:opacity-40" aria-label="+">
+                    <button onClick={() => setQty(g.store.id, product.id, Math.min(product.stock, qty + 1))} disabled={qty >= product.stock} className="w-8 h-8 rounded-lg bg-white border border-leaf-200 flex items-center justify-center text-leaf-800 hover:bg-leaf-100 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed" aria-label="+">
                       <Plus className="w-4 h-4" />
                     </button>
                   </div>
@@ -113,7 +113,7 @@ export const CartPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) =
                 </li>
               ))}
             </ul>
-            <footer className="px-5 py-3.5 bg-leaf-50/50 flex items-center justify-between text-sm">
+            <footer className="px-5 py-3.5 bg-leaf-50 flex items-center justify-between text-sm">
               <span className="font-semibold text-slate-500">{t('market.subtotal')}</span>
               <span className="font-black text-leaf-950 text-base">{money(g.subtotal)}</span>
             </footer>

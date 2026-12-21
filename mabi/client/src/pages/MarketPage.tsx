@@ -110,7 +110,7 @@ export const MarketPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate })
           <option value="">{t('market.allProvinces')}</option>
           {provinces.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <select value={cityName} onChange={e => setCityName(e.target.value)} disabled={!provinceId} className={`${selectCls} md:w-48 disabled:opacity-50`}>
+        <select value={cityName} onChange={e => setCityName(e.target.value)} disabled={!provinceId} className={`${selectCls} md:w-48 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed`}>
           <option value="">{t('market.allCities')}</option>
           {cities.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
         </select>

@@ -305,7 +305,7 @@ export const ProgressPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate 
               </thead>
               <tbody>
                 {[...series].reverse().slice(0, 10).map((d: any) => (
-                  <tr key={d.date} className="border-b border-leaf-50 hover:bg-leaf-50/50">
+                  <tr key={d.date} className="border-b border-leaf-50 hover:bg-leaf-50">
                     <td className="py-2.5 pr-3 font-bold text-leaf-950">
                       <button onClick={() => onNavigate('diary', undefined, `date=${d.date}`)} className="hover:text-leaf-600">{prettyDate(d.date, locale)}</button>
                     </td>

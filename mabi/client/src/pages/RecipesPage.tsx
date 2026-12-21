@@ -24,7 +24,7 @@ const RecipeCard: React.FC<{ recipe: Recipe; onOpen: () => void }> = ({ recipe, 
       <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-2">
         <h3 className="text-white font-extrabold leading-snug line-clamp-2 drop-shadow">{recipe.name}</h3>
       </div>
-      <span className="absolute top-3 right-3 bg-white/95 text-leaf-800 text-[11px] font-extrabold px-2.5 py-1 rounded-full flex items-center gap-1">
+      <span className="absolute top-3 right-3 bg-white text-leaf-800 text-[11px] font-extrabold px-2.5 py-1 rounded-full flex items-center gap-1">
         <Clock3 className="w-3.5 h-3.5" /> {recipe.timeMinutes} {t('recipes.min')}
       </span>
     </div>
@@ -343,7 +343,7 @@ export const RecipeDetailPage: React.FC<{ recipeId: string; onNavigate: Navigate
             <div className="absolute bottom-0 inset-x-0 p-6">
               <h1 className="text-2xl sm:text-3xl font-black text-white leading-tight">{recipe.name}</h1>
               <div className="flex flex-wrap gap-1.5 mt-2.5">
-                {(recipe.tags || []).map(t => <span key={t} className="text-[10px] font-bold uppercase tracking-wide bg-white/20 text-white px-2 py-0.5 rounded-full backdrop-blur">{t}</span>)}
+                {(recipe.tags || []).map(t => <span key={t} className="text-[10px] font-bold uppercase tracking-wide bg-leaf-950 text-white px-2 py-0.5 rounded-full">{t}</span>)}
                 <span className="text-[10px] font-bold uppercase tracking-wide bg-lime-400 text-leaf-950 px-2 py-0.5 rounded-full">{t('recipes.' + String(recipe.difficulty || 'Easy').toLowerCase())}</span>
               </div>
             </div>
@@ -420,7 +420,7 @@ export const RecipeDetailPage: React.FC<{ recipeId: string; onNavigate: Navigate
               ['carbs', perServing.carbs, 'g'], ['fat', perServing.fat, 'g'],
               ['fiber', perServing.fiber, 'g'], ['sugar', perServing.sugar, 'g']
             ] as const).map(([nk, v, unit]) => (
-              <div key={nk} className="bg-white/10 rounded-2xl py-3 px-2 text-center">
+              <div key={nk} className="bg-leaf-800 rounded-2xl py-3 px-2 text-center">
                 <p className="font-extrabold leading-none">{fmt(v, nk === 'calories' ? 0 : 1)} <span className="text-[10px] text-white/50">{unit}</span></p>
                 <p className="text-[10px] font-bold text-white/60 mt-1">{t('nut.' + nk)}</p>
               </div>
@@ -430,27 +430,27 @@ export const RecipeDetailPage: React.FC<{ recipeId: string; onNavigate: Navigate
           <div className="mt-5">
             <label className="block text-[11px] font-bold uppercase tracking-wide text-leaf-100/60 mb-1.5">{t('recipes.servingsToLog')}</label>
             <div className="flex items-center gap-2">
-              <button onClick={() => setServings(s => Math.max(0.5, Math.round((s - 0.5) * 2) / 2))} className="w-10 h-11 rounded-xl bg-white/10 flex items-center justify-center hover:bg-white/20 active:scale-90 transition" aria-label={t('recipes.fewerServings')}><Minus className="w-4 h-4" /></button>
-              <input type="number" min="0.5" step="0.5" value={servings} onChange={e => setServings(Math.max(0, Number(e.target.value) || 0.5))} className="flex-1 min-w-0 rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-center font-extrabold focus:outline-none focus:ring-2 focus:ring-lime-400/60" />
-              <button onClick={() => setServings(s => s + 0.5)} className="w-10 h-11 rounded-xl bg-white/10 flex items-center justify-center hover:bg-white/20 active:scale-90 transition" aria-label={t('recipes.moreServings')}><Plus className="w-4 h-4" /></button>
+              <button onClick={() => setServings(s => Math.max(0.5, Math.round((s - 0.5) * 2) / 2))} className="w-10 h-11 rounded-xl bg-leaf-800 border border-leaf-600 flex items-center justify-center hover:bg-leaf-700 active:scale-90 transition" aria-label={t('recipes.fewerServings')}><Minus className="w-4 h-4" /></button>
+              <input type="number" min="0.5" step="0.5" value={servings} onChange={e => setServings(Math.max(0, Number(e.target.value) || 0.5))} className="flex-1 min-w-0 rounded-xl bg-leaf-800 border border-leaf-600 px-3 py-2.5 text-center font-extrabold focus:outline-none focus:ring-2 focus:ring-lime-400/60" />
+              <button onClick={() => setServings(s => s + 0.5)} className="w-10 h-11 rounded-xl bg-leaf-800 border border-leaf-600 flex items-center justify-center hover:bg-leaf-700 active:scale-90 transition" aria-label={t('recipes.moreServings')}><Plus className="w-4 h-4" /></button>
             </div>
           </div>
           <div className="mt-4">
             <label className="block text-[11px] font-bold uppercase tracking-wide text-leaf-100/60 mb-1.5">{t('recipes.mealToday')}</label>
             <div className="grid grid-cols-4 gap-1.5">
               {Object.entries(MEAL_LABELS).map(([k]) => (
-                <button key={k} onClick={() => setMeal(k)} className={`px-1 py-2 rounded-xl text-[11px] font-bold border transition ${meal === k ? 'bg-lime-400 text-leaf-950 border-lime-400' : 'border-white/20 text-white/80 hover:border-white/50'}`}>{t('meal.' + k)}</button>
+                <button key={k} onClick={() => setMeal(k)} className={`px-1 py-2 rounded-xl text-[11px] font-bold border transition ${meal === k ? 'bg-lime-400 text-leaf-950 border-lime-400' : 'border-leaf-600 bg-leaf-800 text-white hover:border-white'}`}>{t('meal.' + k)}</button>
               ))}
             </div>
           </div>
           <p className="mt-4 text-center text-sm font-bold text-lime-200">
             {t('recipes.logServ', { n: fmt(scaled.calories), p: fmt(scaled.protein, 1), c: fmt(scaled.carbs, 1), f: fmt(scaled.fat, 1) })}
           </p>
-          <button onClick={() => void logToDiary()} disabled={logging} className="mt-3 w-full bg-lime-400 hover:bg-lime-300 text-leaf-950 font-extrabold py-3.5 rounded-2xl transition disabled:opacity-60 flex items-center justify-center gap-2">
+          <button onClick={() => void logToDiary()} disabled={logging} className="mt-3 w-full bg-lime-400 hover:bg-lime-300 text-leaf-950 font-extrabold py-3.5 rounded-2xl transition disabled:bg-slate-300 disabled:text-slate-600 disabled:border-slate-300 disabled:cursor-not-allowed flex items-center justify-center gap-2">
             {logging ? <Loader2 className="w-4 h-4 animate-spin" /> : <NotebookPen className="w-5 h-5" />}
             {t('recipes.logTo', { meal: t('meal.' + meal) })}
           </button>
-          <button onClick={() => onNavigate('planner', undefined, `recipe=${recipe.slug || recipe.id}`)} className="mt-2.5 w-full border border-white/25 hover:bg-white/10 font-bold py-3 rounded-2xl transition flex items-center justify-center gap-2 text-sm">
+          <button onClick={() => onNavigate('planner', undefined, `recipe=${recipe.slug || recipe.id}`)} className="mt-2.5 w-full border border-white hover:bg-white hover:text-leaf-950 font-bold py-3 rounded-2xl transition flex items-center justify-center gap-2 text-sm">
             <CalendarDays className="w-4 h-4" /> {t('recipes.planWeek')}
           </button>
         </aside>

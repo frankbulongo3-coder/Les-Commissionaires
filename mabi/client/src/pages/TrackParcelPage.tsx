@@ -138,7 +138,7 @@ export const TrackParcelPage: React.FC<{ code?: string; phone?: string; onNaviga
                   <React.Fragment key={st.s}>
                     <div className="flex flex-col items-center w-12 shrink-0">
                       <span className={`w-11 h-11 rounded-full flex items-center justify-center text-xl border-2 ${
-                        done ? 'bg-leaf-600 border-leaf-600' : 'bg-white border-slate-200 opacity-50'
+                        done ? 'bg-leaf-600 border-leaf-600' : 'bg-white border-slate-200'
                       } ${current ? 'ring-4 ring-leaf-200 animate-pulse' : ''}`} aria-hidden>
                         {st.icon}
                       </span>
@@ -175,7 +175,7 @@ export const TrackParcelPage: React.FC<{ code?: string; phone?: string; onNaviga
             <div className="grid grid-cols-2 gap-2">
               {d.pickupCode && (
                 <div className={`rounded-2xl border-2 px-3 py-2 text-center ${
-                  nextIsPickup ? 'border-emerald-500 bg-emerald-50' : 'border-emerald-200 bg-emerald-50/50'
+                  nextIsPickup ? 'border-emerald-500 bg-emerald-50' : 'border-emerald-200 bg-emerald-50'
                 }`}>
                   <p className="text-[10px] font-extrabold uppercase text-emerald-700">📦 {t('pkg.pickupCode')}</p>
                   <p className="text-2xl font-black tracking-[0.25em] text-emerald-900">
@@ -185,7 +185,7 @@ export const TrackParcelPage: React.FC<{ code?: string; phone?: string; onNaviga
               )}
               {d.dropoffCode && (
                 <div className={`rounded-2xl border-2 px-3 py-2 text-center ${
-                  !nextIsPickup && d.status !== 'delivered' ? 'border-red-500 bg-red-50' : 'border-red-200 bg-red-50/50'
+                  !nextIsPickup && d.status !== 'delivered' ? 'border-red-500 bg-red-50' : 'border-red-200 bg-red-50'
                 }`}>
                   <p className="text-[10px] font-extrabold uppercase text-red-700">🎯 {t('pkg.dropoffCode')}</p>
                   <p className="text-2xl font-black tracking-[0.25em] text-red-900">

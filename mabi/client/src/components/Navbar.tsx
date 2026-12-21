@@ -47,7 +47,7 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
   const go = (tab: string) => { setMenuOpen(false); setUserOpen(false); onNavigate(tab); };
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-leaf-100 shadow-[0_1px_0_0_rgba(21,115,71,0.06)]">
+    <header className="sticky top-0 z-50 bg-white backdrop-blur-md border-b border-leaf-100 shadow-[0_1px_0_0_rgba(21,115,71,0.06)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-3">
           <Logo onClick={() => go('home')} />
@@ -58,7 +58,7 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
                 key={l.tab}
                 onClick={() => go(l.tab)}
                 className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition ${
-                  currentTab === l.tab ? 'bg-leaf-50 text-leaf-800' : 'text-slate-600 hover:text-leaf-800 hover:bg-leaf-50/70'
+                  currentTab === l.tab ? 'bg-leaf-50 text-leaf-800' : 'text-slate-600 hover:text-leaf-800 hover:bg-leaf-50'
                 }`}
               >
                 {l.icon}<span>{t(l.labelKey)}</span>
@@ -151,7 +151,7 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
                 <button onClick={() => go('login')} className="hidden sm:block text-sm font-bold text-leaf-800 hover:text-leaf-600 px-3 py-2">
                   {t('nav.login')}
                 </button>
-                <button onClick={() => go('register')} className="mabi-gradient-bg text-white text-sm font-bold px-4 py-2.5 rounded-xl shadow-sm hover:opacity-90 active:scale-[0.98] transition">
+                <button onClick={() => go('register')} className="mabi-gradient-bg text-white text-sm font-bold px-4 py-2.5 rounded-xl shadow-sm hover:brightness-105 active:scale-[0.98] transition">
                   {t('nav.freeAccount')}
                 </button>
               </>
@@ -209,7 +209,7 @@ export const BottomNav: React.FC<{ currentTab: string; onNavigate: NavigateFn }>
     { tab: 'progress', labelKey: 'bottom.progress', icon: TrendingUp }
   ];
   return (
-    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-white/97 backdrop-blur border-t border-leaf-100 pb-[env(safe-area-inset-bottom)]">
+    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-white backdrop-blur border-t border-leaf-100 pb-[env(safe-area-inset-bottom)]">
       <div className="grid grid-cols-5">
         {items.map(item => {
           const active = currentTab === item.tab;

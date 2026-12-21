@@ -193,7 +193,7 @@ export const DiaryPage: React.FC<{ onNavigate: NavigateFn; initialDate?: string 
             onChange={e => { if (e.target.value) setDate(e.target.value); }}
             className="rounded-xl border border-leaf-200 bg-white px-3 py-2.5 text-sm font-bold shadow-sm focus:outline-none focus:border-leaf-500"
           />
-          <button onClick={() => setDate(d => shiftDate(d, 1))} disabled={isToday} className="w-10 h-10 rounded-xl bg-white border border-leaf-200 flex items-center justify-center text-leaf-800 hover:border-leaf-400 active:scale-95 transition disabled:opacity-35" aria-label={t('diary.nextDay')}>
+          <button onClick={() => setDate(d => shiftDate(d, 1))} disabled={isToday} className="w-10 h-10 rounded-xl bg-white border border-leaf-200 flex items-center justify-center text-leaf-800 hover:border-leaf-400 active:scale-95 transition disabled:cursor-not-allowed" aria-label={t('diary.nextDay')}>
             <ChevronRight className="w-5 h-5" />
           </button>
           {!isToday && (
@@ -237,7 +237,7 @@ export const DiaryPage: React.FC<{ onNavigate: NavigateFn; initialDate?: string 
           <section className="mt-5 space-y-4">
             {day.meals.map(meal => (
               <div key={meal.key} className="bg-white border border-leaf-100 rounded-[24px] shadow-sm overflow-hidden">
-                <div className="flex items-center justify-between px-5 py-3.5 bg-leaf-50/70 border-b border-leaf-100">
+                <div className="flex items-center justify-between px-5 py-3.5 bg-leaf-50 border-b border-leaf-100">
                   <h2 className="font-extrabold text-leaf-950">{t('meal.' + meal.key)}</h2>
                   <div className="flex items-center gap-3">
                     <span className="text-xs font-bold text-slate-500">
@@ -249,13 +249,13 @@ export const DiaryPage: React.FC<{ onNavigate: NavigateFn; initialDate?: string 
                   </div>
                 </div>
                 {meal.entries.length === 0 ? (
-                  <button onClick={() => openAdd(meal.key)} className="w-full px-5 py-4 text-left text-sm font-semibold text-slate-400 hover:text-leaf-700 hover:bg-leaf-50/60 transition flex items-center gap-2">
+                  <button onClick={() => openAdd(meal.key)} className="w-full px-5 py-4 text-left text-sm font-semibold text-slate-400 hover:text-leaf-700 hover:bg-leaf-50 transition flex items-center gap-2">
                     <NotebookPen className="w-4 h-4" /> {t('diary.emptyMeal', { meal: t('meal.' + meal.key) })}
                   </button>
                 ) : (
                   <ul className="divide-y divide-leaf-50">
                     {meal.entries.map((e: any) => (
-                      <li key={e.id} className="flex items-center gap-3 px-5 py-3 hover:bg-leaf-50/50 transition">
+                      <li key={e.id} className="flex items-center gap-3 px-5 py-3 hover:bg-leaf-50 transition">
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-bold text-leaf-950 truncate">{e.name}</p>
                           <p className="text-[11px] font-semibold text-slate-400">
@@ -290,17 +290,17 @@ export const DiaryPage: React.FC<{ onNavigate: NavigateFn; initialDate?: string 
               <ProgressBar value={day.waterMl} max={day.targets.waterMl || 2000} className="mt-2" barClassName="bg-sky-400" />
               <div className="flex gap-1.5 mt-3">
                 {[150, 250, 500].map(ml => (
-                  <button key={ml} onClick={() => void addWater(ml)} disabled={waterBusy} className="flex-1 text-xs font-extrabold border border-sky-200 text-sky-700 hover:bg-sky-50 rounded-xl py-2 transition active:scale-95 disabled:opacity-50">+{ml} ml</button>
+                  <button key={ml} onClick={() => void addWater(ml)} disabled={waterBusy} className="flex-1 text-xs font-extrabold border border-sky-200 text-sky-700 hover:bg-sky-50 rounded-xl py-2 transition active:scale-95 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">+{ml} ml</button>
                 ))}
               </div>
               <div className="flex gap-2 mt-2">
                 <input type="number" min="10" max="3000" value={waterAmount} onChange={e => setWaterAmount(e.target.value)} className={`${fieldCls} flex-1 py-2`} placeholder="ml" />
-                <button onClick={() => void addWater(Math.max(10, Number(waterAmount) || 0))} disabled={waterBusy} className="bg-sky-500 hover:bg-sky-400 text-white text-xs font-extrabold px-3.5 rounded-xl transition disabled:opacity-50">{t('diary.add')}</button>
+                <button onClick={() => void addWater(Math.max(10, Number(waterAmount) || 0))} disabled={waterBusy} className="bg-sky-500 hover:bg-sky-400 text-white text-xs font-extrabold px-3.5 rounded-xl transition disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed">{t('diary.add')}</button>
               </div>
               {day.waterEntries.length > 0 && (
                 <ul className="mt-3 space-y-1 max-h-28 overflow-y-auto">
                   {day.waterEntries.map((w: any) => (
-                    <li key={w.id} className="flex items-center justify-between text-xs font-semibold text-slate-500 bg-sky-50/60 rounded-lg px-2.5 py-1.5">
+                    <li key={w.id} className="flex items-center justify-between text-xs font-semibold text-slate-500 bg-sky-50 rounded-lg px-2.5 py-1.5">
                       <span>{fmt(w.amountMl)} ml{w.label ? ` · ${w.label}` : ''}</span>
                       <button onClick={() => void removeWater(w.id)} className="text-slate-400 hover:text-red-500" aria-label={t('diary.removeWater')}><X className="w-3.5 h-3.5" /></button>
                     </li>
@@ -326,7 +326,7 @@ export const DiaryPage: React.FC<{ onNavigate: NavigateFn; initialDate?: string 
               {day.exerciseLogs.length > 0 && (
                 <ul className="mt-3 space-y-1 max-h-28 overflow-y-auto">
                   {day.exerciseLogs.map((x: any) => (
-                    <li key={x.id} className="flex items-center justify-between text-xs font-semibold text-slate-500 bg-orange-50/70 rounded-lg px-2.5 py-1.5">
+                    <li key={x.id} className="flex items-center justify-between text-xs font-semibold text-slate-500 bg-orange-50 rounded-lg px-2.5 py-1.5">
                       <span>{x.name} · {x.minutes} min · {fmt(x.caloriesBurned)} kcal</span>
                       <button onClick={() => void removeExercise(x.id)} className="text-slate-400 hover:text-red-500" aria-label={t('diary.removeExercise')}><X className="w-3.5 h-3.5" /></button>
                     </li>

@@ -148,7 +148,7 @@ export const HomePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) =
               {t('home.heroText')}
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <button onClick={() => onNavigate(user ? 'diary' : 'register')} className="mabi-gradient-bg text-white font-extrabold px-6 py-3.5 rounded-2xl shadow-lg shadow-leaf-600/20 hover:opacity-90 active:scale-[0.98] transition inline-flex items-center gap-2">
+              <button onClick={() => onNavigate(user ? 'diary' : 'register')} className="mabi-gradient-bg text-white font-extrabold px-6 py-3.5 rounded-2xl shadow-lg shadow-leaf-600/20 hover:brightness-105 active:scale-[0.98] transition inline-flex items-center gap-2">
                 <NotebookPen className="w-5 h-5" /> {t('home.ctaDiary')}
               </button>
               <button onClick={() => onNavigate('foods')} className="bg-white border border-leaf-200 text-leaf-900 font-extrabold px-6 py-3.5 rounded-2xl hover:border-leaf-400 hover:bg-leaf-50 transition inline-flex items-center gap-2">
@@ -177,13 +177,13 @@ export const HomePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) =
                 <div className="mabi-gradient-bg text-white px-5 pt-5 pb-4">
                   <div className="flex items-center justify-between">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-white/80">{t('home.previewToday')}</p>
-                    <span className="text-[10px] font-extrabold bg-white/20 px-2 py-1 rounded-full">{t('home.livePreview')}</span>
+                    <span className="text-[10px] font-extrabold bg-leaf-800 px-2 py-1 rounded-full">{t('home.livePreview')}</span>
                   </div>
                   <div className="flex items-end gap-2 mt-1">
                     <span className="text-4xl font-black leading-none">{fmt(heroCalories)}</span>
                     <span className="text-sm font-bold text-white/80 pb-0.5">{t('home.ofKcal')}</span>
                   </div>
-                  <ProgressBar value={heroCalories} max={2000} className="mt-3 bg-white/25" barClassName="bg-white" />
+                  <ProgressBar value={heroCalories} max={2000} className="mt-3 bg-leaf-800" barClassName="bg-white" />
                   <p className="text-[11px] font-semibold text-white/85 mt-2">{t('home.previewHint', { p: fmt(heroProtein, 1) })}</p>
                 </div>
                 <div className="p-4 space-y-2.5">
@@ -289,7 +289,7 @@ export const HomePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) =
         </div>
         <div className="relative">
           <img src="market.jpg" alt="Fresh organic vegetables at a market" className="rounded-[28px] w-full h-[420px] object-cover shadow-xl" />
-          <div className="absolute bottom-4 left-4 right-4 sm:right-auto bg-white/95 backdrop-blur rounded-2xl shadow-lg px-4 py-3 flex items-center gap-3">
+          <div className="absolute bottom-4 left-4 right-4 sm:right-auto bg-white backdrop-blur rounded-2xl shadow-lg px-4 py-3 flex items-center gap-3">
             <BadgeCheck className="w-8 h-8 text-leaf-600 shrink-0" />
             <div>
               <p className="text-sm font-extrabold text-leaf-950">{t('home.marketBadgeT')}</p>
@@ -315,7 +315,7 @@ export const HomePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) =
                 [NotebookPen, t('home.step3T'), t('home.step3X')]
               ].map(([Icon, title, text]: any, i) => (
                 <li key={title} className="flex gap-4">
-                  <span className="relative w-11 h-11 shrink-0 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center">
+                  <span className="relative w-11 h-11 shrink-0 rounded-2xl bg-leaf-800 border border-leaf-600 flex items-center justify-center">
                     <Icon className="w-5 h-5 text-lime-300" />
                     <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-lime-400 text-leaf-950 text-[11px] font-black flex items-center justify-center">{i + 1}</span>
                   </span>
@@ -405,7 +405,7 @@ export const HomePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) =
             </div>
           )}
           <p className="text-[11px] text-slate-400 mt-3">{t('home.goalsNote')}</p>
-          <button onClick={() => onNavigate('goals')} className="mt-4 w-full mabi-gradient-bg text-white font-extrabold py-3 rounded-2xl hover:opacity-90 transition">{t('home.saveTargets')}</button>
+          <button onClick={() => onNavigate('goals')} className="mt-4 w-full mabi-gradient-bg text-white font-extrabold py-3 rounded-2xl hover:brightness-105 transition">{t('home.saveTargets')}</button>
         </div>
         <div className="order-1 lg:order-2">
           <p className="text-xs font-extrabold uppercase tracking-widest text-leaf-600">{t('home.adaptEyebrow')}</p>
@@ -528,7 +528,7 @@ export const HomePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) =
                 placeholder={t('home.refPh')}
                 className="mt-5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-leaf-500/40 focus:border-leaf-500"
               />
-              <button onClick={() => void handlePlusCheckout()} disabled={checkingOut} className="mt-2.5 w-full mabi-gradient-bg text-white font-extrabold py-3 rounded-2xl hover:opacity-90 transition disabled:opacity-60">
+              <button onClick={() => void handlePlusCheckout()} disabled={checkingOut} className="mt-2.5 w-full mabi-gradient-bg text-white font-extrabold py-3 rounded-2xl hover:brightness-105 transition disabled:bg-none disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed">
                 {checkingOut ? t('home.checkingOut') : user?.plan === 'plus' ? t('home.plusActive') : t('home.upgradePlus')}
               </button>
               {checkoutMsg && <p className="mt-3 text-xs leading-relaxed font-semibold text-leaf-800 bg-leaf-50 border border-leaf-100 rounded-xl px-3 py-2.5">{checkoutMsg}</p>}
@@ -566,7 +566,7 @@ export const HomePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) =
               <button onClick={() => onNavigate(user ? 'diary' : 'register')} className="bg-white text-leaf-900 font-extrabold px-7 py-3.5 rounded-2xl shadow hover:scale-[1.02] active:scale-[0.98] transition">
                 {user ? t('home.openMyDiary') : t('home.ctaCreate')}
               </button>
-              <button onClick={() => onNavigate('foods')} className="border-2 border-white/60 text-white font-extrabold px-7 py-3.5 rounded-2xl hover:bg-white/10 transition">
+              <button onClick={() => onNavigate('foods')} className="border-2 border-white text-white font-extrabold px-7 py-3.5 rounded-2xl hover:bg-white hover:text-leaf-950 transition">
                 {t('home.ctaFoodsFirst')}
               </button>
             </div>

@@ -222,7 +222,7 @@ export const TrackOrderPage: React.FC<{ code?: string; phone?: string; onNavigat
           {/* Summary column */}
           <aside className="space-y-5 lg:sticky lg:top-24">
             <div className="bg-white border border-leaf-100 rounded-3xl shadow-sm overflow-hidden">
-              <div className="px-5 py-4 bg-leaf-50/70 border-b border-leaf-100 font-black text-leaf-950 flex items-center justify-between">
+              <div className="px-5 py-4 bg-leaf-50 border-b border-leaf-100 font-black text-leaf-950 flex items-center justify-between">
                 {t('track.summary')}
                 <span className={`text-xs font-black px-2.5 py-1 rounded-full border ${order.paymentStatus === 'paid' ? 'bg-leaf-100 text-leaf-800 border-leaf-300' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
                   {order.paymentStatus === 'paid' ? t('track.paid') : t('track.unpaid')}

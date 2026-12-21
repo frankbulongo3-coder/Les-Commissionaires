@@ -145,7 +145,7 @@ export const FoodFormModal: React.FC<Props> = ({ open, onClose, food, categories
           <label className={labelCls}>{t('foodform.notes')}</label>
           <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} rows={2} placeholder={t('foodform.notesPh')} className={fieldCls} />
         </div>
-        <div className="bg-leaf-50/70 border border-leaf-100 rounded-2xl p-3.5">
+        <div className="bg-leaf-50 border border-leaf-100 rounded-2xl p-3.5">
           <label className={labelCls}><MapPin className="w-3.5 h-3.5 inline -mt-0.5 mr-1 text-leaf-600" />{t('foodform.regions')}</label>
           <p className="text-[11px] text-slate-400 mb-2">{t('foodform.regionsHint')}</p>
           <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">

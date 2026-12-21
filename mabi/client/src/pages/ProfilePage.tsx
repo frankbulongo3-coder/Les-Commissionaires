@@ -164,7 +164,7 @@ export const ProfilePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }
                 [String(myFoods.length), t('profile.statFoods')],
                 [String(myRecipes.length), t('profile.statRecipes')]
               ].map(([v, l]) => (
-                <div key={l} className="bg-leaf-50/70 rounded-2xl py-3">
+                <div key={l} className="bg-leaf-50 rounded-2xl py-3">
                   <p className="font-black text-leaf-950">{v}</p>
                   <p className="text-[10px] font-bold text-slate-400">{l}</p>
                 </div>
@@ -185,7 +185,7 @@ export const ProfilePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }
                 <div className="mt-2.5 bg-red-50 border border-red-200 rounded-xl p-3 space-y-2">
                   <p className="text-xs font-bold text-red-700 text-center">{t('profile.deleteConfirm')}</p>
                   <div className="flex gap-2">
-                    <button onClick={() => void deleteAccount()} disabled={deleting} className="flex-1 bg-red-600 hover:bg-red-500 text-white text-xs font-extrabold py-2.5 rounded-xl transition disabled:opacity-60">
+                    <button onClick={() => void deleteAccount()} disabled={deleting} className="flex-1 bg-red-600 hover:bg-red-500 text-white text-xs font-extrabold py-2.5 rounded-xl transition disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed">
                       {deleting ? t('profile.deleting') : t('profile.yesDelete')}
                     </button>
                     <button onClick={() => setConfirmDelete(false)} className="flex-1 border border-red-200 text-red-600 text-xs font-extrabold py-2.5 rounded-xl">{t('profile.keepAccount')}</button>
@@ -250,7 +250,7 @@ export const ProfilePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }
               </div>
             </div>
             {user.targets && (
-              <p className="mt-4 text-sm font-semibold text-slate-500 bg-leaf-50/70 border border-leaf-100 rounded-2xl px-4 py-3">
+              <p className="mt-4 text-sm font-semibold text-slate-500 bg-leaf-50 border border-leaf-100 rounded-2xl px-4 py-3">
                 {t('profile.targetsPrefix')} <b className="text-leaf-900">{fmt(user.targets.calories)} kcal</b> · {t('profile.targetsUnit', { p: fmt(user.targets.protein), c: fmt(user.targets.carbs), f: fmt(user.targets.fat), fi: fmt(user.targets.fiber), w: fmt(user.targets.waterMl) })}
               </p>
             )}

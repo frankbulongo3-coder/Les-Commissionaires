@@ -139,11 +139,11 @@ export const SendParcelPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigat
           <p className="text-sm text-slate-500">{formatDistance(created.distanceKm)} · ${Number(created.fee).toFixed(2)}</p>
 
           <div className="mt-5 grid grid-cols-2 gap-3">
-            <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50/70 py-3">
+            <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 py-3">
               <p className="text-[11px] font-extrabold uppercase tracking-wide text-emerald-700">📦 {t('pkg.pickupCode')}</p>
               <p className="text-3xl font-black tracking-[0.25em] text-emerald-900">{created.pickupCode}</p>
             </div>
-            <div className="rounded-2xl border-2 border-red-200 bg-red-50/70 py-3">
+            <div className="rounded-2xl border-2 border-red-200 bg-red-50 py-3">
               <p className="text-[11px] font-extrabold uppercase tracking-wide text-red-700">🎯 {t('pkg.dropoffCode')}</p>
               <p className="text-3xl font-black tracking-[0.25em] text-red-900">{created.dropoffCode}</p>
             </div>
