@@ -11,7 +11,8 @@
     "dev:client": "vite --config vite.config.ts",
     "build": "vite build --config vite.config.ts",
     "preview": "node server/index.js",
-    "test:api": "node tests/smoke-test.mjs"
+    "test:api": "node tests/smoke-test.mjs",
+    "test:supabase": "node tests/supabase-test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -1,6 +1,7 @@
-// Persistent JSON store for Mabi. One file, atomic writes, seeded on first run.
-// Swap this module for Postgres/MySQL later without changing route handlers:
-// every collection is a plain array of records keyed by `id`.
+// Persistent store for Mabi. Uses Supabase Postgres when SUPABASE_URL +
+// SUPABASE_SERVICE_KEY are set (see supabase.js); otherwise a local JSON
+// file with atomic writes. Seeded on first run either way. Route handlers
+// only see plain arrays of records keyed by `id` — storage is transparent.
 
 import fs from 'fs';
 import path from 'path';
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'url';
 import { randomUUID } from 'crypto';
 import { SEED_FOODS, SEED_EXERCISES, SEED_RECIPES } from './seed.js';
 import { recipeNutrients } from './nutrients.js';
+import { supabaseEnabled, loadFromSupabase, syncToSupabase } from './supabase.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.join(__dirname, 'data');
@@ -97,6 +99,75 @@ function seedDb(db) {
 let db = null;
 let saveTimer = null;
 
+// --- Supabase mode (active after a successful initDb load) ---
+let sbActive = false;
+let sbTimer = null;
+let sbSyncing = false;
+let sbDirty = false;
+
+export const storageMode = () => (sbActive ? 'supabase' : 'json');
+
+function scheduleSupabaseSync(immediate = false) {
+  if (!sbActive) return;
+  const run = async () => {
+    if (sbSyncing) { sbDirty = true; return; }
+    sbSyncing = true;
+    try { await syncToSupabase(db); }
+    catch (err) { console.error('[mabi] Supabase sync failed:', err.message); }
+    sbSyncing = false;
+    if (sbDirty) { sbDirty = false; run(); }
+  };
+  if (immediate) { run(); return; }
+  clearTimeout(sbTimer);
+  sbTimer = setTimeout(run, 300);
+}
+
+function migrateRegions(target) {
+  let migrated = false;
+  for (const food of target.foods) {
+    if (!food.ownerId && !Array.isArray(food.regions)) {
+      food.regions = regionsForSlug(food.slug);
+      migrated = true;
+    }
+  }
+  return migrated;
+}
+
+/**
+ * Load the database once at startup (top-level await in index.js).
+ * Supabase Postgres when configured, JSON file otherwise. If Supabase is
+ * unreachable we log and fall back to the JSON file so the app still runs.
+ */
+export async function initDb() {
+  if (db) return db;
+  if (supabaseEnabled) {
+    try {
+      const loaded = await loadFromSupabase([...COLLECTIONS, 'exercises']);
+      db = emptyDb();
+      for (const c of [...COLLECTIONS, 'exercises']) {
+        db[c] = Array.isArray(loaded[c]) ? loaded[c] : [];
+      }
+      if (loaded.meta) db.meta = { ...db.meta, ...loaded.meta };
+      sbActive = true;
+      if (db.foods.length === 0) {
+        db = seedDb(db);
+        console.log(`[mabi] Seeded Supabase: ${db.foods.length} verified foods, ${db.recipes.length} recipes, ${db.exercises.length} exercises`);
+      } else if (db.exercises.length === 0) {
+        db.exercises = SEED_EXERCISES.map(e => ({ id: uid(), ...e }));
+      }
+      if (migrateRegions(db)) console.log('[mabi] Migrated food regions in Supabase');
+      console.log('[mabi] Storage: Supabase Postgres');
+      scheduleSupabaseSync(true);
+      return db;
+    } catch (err) {
+      console.error('[mabi] Supabase unavailable, falling back to JSON file:', err.message);
+      sbActive = false;
+      db = null;
+    }
+  }
+  return loadDb();
+}
+
 export function loadDb() {
   if (db) return db;
   try {
@@ -130,19 +201,13 @@ export function loadDb() {
     saveDb(true);
   }
   // Migration: seeded foods from older databases gain province availability.
-  let migrated = false;
-  for (const food of db.foods) {
-    if (!food.ownerId && !Array.isArray(food.regions)) {
-      food.regions = regionsForSlug(food.slug);
-      migrated = true;
-    }
-  }
-  if (migrated) saveDb(true);
+  if (migrateRegions(db)) saveDb(true);
   return db;
 }
 
 export function saveDb(immediate = false) {
   if (!db) return;
+  if (sbActive) { scheduleSupabaseSync(immediate); return; }
   const write = () => {
     try {
       fs.mkdirSync(dataDir, { recursive: true });

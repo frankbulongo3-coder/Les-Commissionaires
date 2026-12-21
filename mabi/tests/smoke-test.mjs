@@ -52,7 +52,7 @@ async function main() {
     spawned = true;
     server = spawn(process.execPath, ['server/index.js'], {
       cwd: root,
-      env: { ...process.env, PORT: String(PORT) },
+      env: { ...process.env, PORT: String(PORT), SUPABASE_URL: '', SUPABASE_SERVICE_KEY: '' }, // JSON-file mode for this suite
       stdio: ['ignore', 'pipe', 'pipe']
     });
     server.stderr.on('data', d => process.stderr.write(`[server] ${d}`));

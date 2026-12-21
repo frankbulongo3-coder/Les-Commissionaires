@@ -10,7 +10,7 @@ import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
-import { loadDb, saveDb, uid, findById, publicUser } from './db.js';
+import { loadDb, saveDb, initDb, storageMode, uid, findById, publicUser } from './db.js';
 import { loadGeography, resolveLocation, searchGeography } from './geography.js';
 import {
   NUTRIENT_KEYS, emptyNutrients, cleanNutrients, scaleNutrients, addNutrients,
@@ -25,7 +25,8 @@ if (!process.env.MABI_JWT_SECRET) {
   console.warn('[mabi] WARNING: MABI_JWT_SECRET is not set — using a development secret. Set it in production.');
 }
 
-const db = loadDb();
+// Load storage first (Supabase Postgres when configured, else JSON file).
+const db = await initDb();
 const app = express();
 app.set('trust proxy', 1);
 app.use(cors({ origin: '*', credentials: false }));
@@ -178,6 +179,7 @@ const geo = loadGeography();
 
 app.get('/api/health', (_req, res) => ok(res, {
   status: 'healthy', service: 'Mabi API', tagline: 'eat healthy, eat organic',
+  storage: storageMode(),
   counts: {
     foods: db.foods.length, recipes: db.recipes.length, users: db.users.length,
     provinces: geo.counts.provinces, cities: geo.counts.cities, communes: geo.counts.communes
@@ -1104,6 +1106,7 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`  MABI — eat healthy, eat organic`);
   console.log(`  API + web app listening on http://0.0.0.0:${PORT}`);
   console.log(`  Foods: ${db.foods.length} verified · Recipes: ${db.recipes.length} · Users: ${db.users.length}`);
+  console.log(`  Storage: ${storageMode()}`);
   console.log(`  DRC geography: ${geo.counts.provinces} provinces · ${geo.counts.cities} villes · ${geo.counts.communes} communes`);
   console.log(`====================================================`);
 });

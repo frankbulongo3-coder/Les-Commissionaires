@@ -134,3 +134,26 @@ mabi/
 
 - The existing **Les Commissionaires** app in this repository is untouched; Mabi lives in `mabi/`
   as a standalone product with its own server (5001), client build and tests.
+
+## Supabase database (optional, recommended)
+
+Set `SUPABASE_URL` + `SUPABASE_SERVICE_KEY` (see `.env.example` — locally in
+`mabi/.env`, on cPanel via *Setup Node.js App → Environment variables*) and
+all data lives in **Supabase Postgres** instead of the local
+`server/data/db.json` file:
+
+- **13 tables**: `users`, `foods`, `recipes`, `exercises`, `diary_entries`,
+  `water_entries`, `weight_entries`, `exercise_logs`, `planner_items`,
+  `favorites`, `subscriptions`, `day_notes`, `app_meta` — each record is one
+  row (`id`, indexed `user_id` / `entry_date`, full record in `data` jsonb).
+  Schema: `server/supabase-schema.sql`.
+- On first boot the server **seeds Supabase automatically** (49 verified
+  foods, 6 recipes, 12 exercises) and syncs every change (debounced upserts,
+  stale-row deletion).
+- If Supabase is unreachable, the server logs a warning and **falls back to
+  the JSON file** — the app always starts.
+- Verify the integration anytime with `npm run test:supabase` (runs the real
+  server against a local PostgREST mock: seeding, sync, restart reload).
+
+The project presentation lives at `presentation.html` (open it in any
+browser — arrow keys to navigate, Ctrl+P to export a PDF).
