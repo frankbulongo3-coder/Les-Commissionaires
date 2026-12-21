@@ -242,45 +242,27 @@ export const BottomNav: React.FC<{ currentTab: string; onNavigate: NavigateFn }>
 
 export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => {
   const { t } = useLang();
+  const links: [string, string][] = [
+    ['diary', t('footer.diary')],
+    ['foods', t('footer.database')],
+    ['recipes', t('footer.recipes')],
+    ['planner', t('footer.planner')],
+    ['market', t('footer.market')],
+    ['parcel', t('pkg.title')]
+  ];
   return (
-  <footer className="bg-leaf-950 text-leaf-100">
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid gap-10 md:grid-cols-4">
-      <div className="md:col-span-2">
-        <div className="bg-white rounded-2xl inline-flex px-3 py-2">
-          <img src="logo.png" alt="Mabi" className="h-11 w-auto object-contain" />
-        </div>
-        <p className="mt-4 text-sm text-leaf-200/80 max-w-sm leading-relaxed">
-          {t('footer.text')}
-        </p>
+    <footer className="border-t border-leaf-100 bg-white/95 pb-[4.25rem] text-slate-500 lg:pb-0">
+      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+        <p className="text-xs">{t('footer.rights', { year: new Date().getFullYear() })}</p>
+        <nav aria-label={t('footer.track')} className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
+          {links.map(([tab, label]) => (
+            <button key={tab} onClick={() => onNavigate(tab)} className="transition hover:text-leaf-800">{label}</button>
+          ))}
+        </nav>
       </div>
-      <div>
-        <h4 className="text-sm font-extrabold uppercase tracking-wide text-white">{t('footer.track')}</h4>
-        <ul className="mt-3 space-y-2 text-sm text-leaf-200/80">
-          <li><button className="hover:text-white" onClick={() => onNavigate('diary')}>{t('footer.diary')}</button></li>
-          <li><button className="hover:text-white" onClick={() => onNavigate('market')}>{t('footer.market')}</button></li>
-          <li><button className="hover:text-white" onClick={() => onNavigate('parcel')}>{t('pkg.title')}</button></li>
-          <li><button className="hover:text-white" onClick={() => onNavigate('owner')}>{t('nav.owner')}</button></li>
-          <li><button className="hover:text-white" onClick={() => onNavigate('foods')}>{t('footer.database')}</button></li>
-          <li><button className="hover:text-white" onClick={() => onNavigate('goals')}>{t('footer.goals')}</button></li>
-          <li><button className="hover:text-white" onClick={() => onNavigate('progress')}>{t('footer.trends')}</button></li>
-        </ul>
+      <div className="border-t border-leaf-50/90">
+        <p className="mx-auto max-w-7xl px-4 py-3 text-center text-[11px] leading-relaxed text-slate-400 sm:px-6 lg:px-8">{t('footer.disclaimer')}</p>
       </div>
-      <div>
-        <h4 className="text-sm font-extrabold uppercase tracking-wide text-white">{t('footer.planCook')}</h4>
-        <ul className="mt-3 space-y-2 text-sm text-leaf-200/80">
-          <li><button className="hover:text-white" onClick={() => onNavigate('recipes')}>{t('footer.recipes')}</button></li>
-          <li><button className="hover:text-white" onClick={() => onNavigate('planner')}>{t('footer.planner')}</button></li>
-          <li><button className="hover:text-white" onClick={() => onNavigate('foods')}>{t('footer.barcode')}</button></li>
-          <li><button className="hover:text-white" onClick={() => onNavigate('profile')}>{t('footer.account')}</button></li>
-        </ul>
-      </div>
-    </div>
-    <div className="border-t border-white/10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-leaf-200/60">
-        <span>{t('footer.rights', { year: new Date().getFullYear() })}</span>
-        <span>{t('footer.disclaimer')}</span>
-      </div>
-    </div>
-  </footer>
+    </footer>
   );
 };
