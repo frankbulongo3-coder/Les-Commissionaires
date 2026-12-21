@@ -157,3 +157,25 @@ all data lives in **Supabase Postgres** instead of the local
 
 The project presentation lives at `presentation.html` (open it in any
 browser — arrow keys to navigate, Ctrl+P to export a PDF).
+
+## Supermarkets, orders & live GPS delivery (Market)
+
+Mabi includes a full grocery marketplace:
+
+- **8 seeded supermarkets** across the DRC (Kinshasa/Gombe, Goma, Bukavu,
+  Lubumbashi, Kolwezi, Matadi, Mbuji-Mayi, Kisangani), each stocking the
+  verified foods with USD prices and live stock levels. Admins manage
+  stores, products and couriers from the Admin page (*Marketplace & delivery*).
+- **Ordering**: basket per store → checkout with name/phone/address and the
+  province → ville → commune cascade (or *Use my GPS*). Payment by Mobile
+  Money (M-Pesa, Orange Money, Airtel Money) or cash on delivery. The server
+  always recomputes prices, the GPS-based delivery fee (free from $60) and
+  the ETA; stock is decremented on order and restored on cancellation.
+- **Live GPS tracking**: couriers log in with phone + PIN (demo PIN `1234`),
+  share their real phone GPS (or simulate a route), and advance the order
+  status. Customers follow the courier on an OpenStreetMap of the whole DRC
+  with the order code + phone — store 🏪 → courier 🛵 → home 🏠 — refreshed
+  every few seconds (`#/track_order/<code>?phone=…`).
+- **Data**: new `stores`, `store_products`, `orders`, `couriers` collections
+  (also in Supabase via `server/supabase-schema.sql`). Covered by the smoke
+  suite (73 checks) including the full courier flow.

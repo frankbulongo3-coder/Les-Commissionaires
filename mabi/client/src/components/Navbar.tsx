@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Home, Search, NotebookPen, UtensilsCrossed, CalendarDays, TrendingUp,
-  Target, User, LogOut, Menu, X, ShieldCheck, ChevronDown, Leaf
+  Target, User, LogOut, Menu, X, ShieldCheck, ChevronDown, Leaf, ShoppingBasket, Package
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
+import { useCart } from '../context/CartContext';
 
 export type NavigateFn = (tab: string, param?: string, query?: string) => void;
 
@@ -14,7 +15,8 @@ const LINKS: { tab: string; labelKey: string; icon: React.ReactNode }[] = [
   { tab: 'recipes', labelKey: 'nav.recipes', icon: <UtensilsCrossed className="w-4 h-4" /> },
   { tab: 'planner', labelKey: 'nav.planner', icon: <CalendarDays className="w-4 h-4" /> },
   { tab: 'progress', labelKey: 'nav.progress', icon: <TrendingUp className="w-4 h-4" /> },
-  { tab: 'goals', labelKey: 'nav.goals', icon: <Target className="w-4 h-4" /> }
+  { tab: 'goals', labelKey: 'nav.goals', icon: <Target className="w-4 h-4" /> },
+  { tab: 'market', labelKey: 'nav.market', icon: <ShoppingBasket className="w-4 h-4" /> }
 ];
 
 export const Logo: React.FC<{ onClick: () => void; light?: boolean }> = ({ onClick }) => (
@@ -26,6 +28,7 @@ export const Logo: React.FC<{ onClick: () => void; light?: boolean }> = ({ onCli
 export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = ({ currentTab, onNavigate }) => {
   const { user, logout, isAdmin } = useAuth();
   const { t, lang, setLang } = useLang();
+  const { count: cartCount } = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
   const userRef = useRef<HTMLDivElement>(null);
@@ -74,6 +77,17 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
               </button>
             )}
 
+            <button
+              onClick={() => go('cart')}
+              className="relative w-10 h-10 rounded-xl border border-leaf-200 bg-white flex items-center justify-center text-leaf-800 hover:bg-leaf-50 transition"
+              aria-label={t('market.cartTitle')}
+            >
+              <ShoppingBasket className="w-5 h-5" />
+              {cartCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-leaf-600 text-white text-[10px] font-black flex items-center justify-center">{cartCount}</span>
+              )}
+            </button>
+
             {/* Language: FR / EN */}
             <div className="flex bg-leaf-50 border border-leaf-200 rounded-xl p-0.5" role="group" aria-label="Language / Langue">
               {(['fr', 'en'] as const).map(l => (
@@ -109,6 +123,9 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
                     </button>
                     <button onClick={() => go('diary')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-leaf-50 hover:text-leaf-800">
                       <NotebookPen className="w-4 h-4" /> {t('nav.todayDiary')}
+                    </button>
+                    <button onClick={() => go('my_orders')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-leaf-50 hover:text-leaf-800">
+                      <Package className="w-4 h-4" /> {t('orders.title')}
                     </button>
                     {isAdmin && (
                       <button onClick={() => go('admin')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-amber-700 hover:bg-amber-50">
@@ -180,7 +197,7 @@ export const BottomNav: React.FC<{ currentTab: string; onNavigate: NavigateFn }>
     { tab: 'home', labelKey: 'bottom.home', icon: Home },
     { tab: 'foods', labelKey: 'bottom.foods', icon: Search },
     { tab: 'diary', labelKey: 'bottom.diary', icon: NotebookPen },
-    { tab: 'recipes', labelKey: 'bottom.recipes', icon: UtensilsCrossed },
+    { tab: 'market', labelKey: 'bottom.market', icon: ShoppingBasket },
     { tab: 'progress', labelKey: 'bottom.progress', icon: TrendingUp }
   ];
   return (
@@ -232,6 +249,7 @@ export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => 
         <h4 className="text-sm font-extrabold uppercase tracking-wide text-white">{t('footer.track')}</h4>
         <ul className="mt-3 space-y-2 text-sm text-leaf-200/80">
           <li><button className="hover:text-white" onClick={() => onNavigate('diary')}>{t('footer.diary')}</button></li>
+          <li><button className="hover:text-white" onClick={() => onNavigate('market')}>{t('footer.market')}</button></li>
           <li><button className="hover:text-white" onClick={() => onNavigate('foods')}>{t('footer.database')}</button></li>
           <li><button className="hover:text-white" onClick={() => onNavigate('goals')}>{t('footer.goals')}</button></li>
           <li><button className="hover:text-white" onClick={() => onNavigate('progress')}>{t('footer.trends')}</button></li>

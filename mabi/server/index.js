@@ -12,6 +12,7 @@ import jwt from 'jsonwebtoken';
 
 import { loadDb, saveDb, initDb, storageMode, uid, findById, publicUser } from './db.js';
 import { loadGeography, resolveLocation, searchGeography } from './geography.js';
+import { haversineKm, deliveryFeeFor, etaMinutesFor, ORDER_STATUSES, PAYMENT_METHODS, phonesMatch } from './market.js';
 import {
   NUTRIENT_KEYS, emptyNutrients, cleanNutrients, scaleNutrients, addNutrients,
   round2, calculateGoals, MEALS, MEAL_LABELS, isValidDateStr, todayStr,
@@ -182,7 +183,7 @@ app.get('/api/health', (_req, res) => ok(res, {
   storage: storageMode(),
   counts: {
     foods: db.foods.length, recipes: db.recipes.length, users: db.users.length,
-    provinces: geo.counts.provinces, cities: geo.counts.cities, communes: geo.counts.communes
+    provinces: geo.counts.provinces, cities: geo.counts.cities, communes: geo.counts.communes, stores: db.stores.length, orders: db.orders.length
   },
   timestamp: new Date().toISOString()
 }));
@@ -1093,6 +1094,423 @@ if (fs.existsSync(path.join(clientDist, 'index.html'))) {
     health: '/api/health'
   }));
 }
+
+// ---------------------------------------------------------------------------
+// Market — supermarkets, orders & live GPS delivery tracking
+// ---------------------------------------------------------------------------
+function signCourierToken(courier) {
+  return jwt.sign({ courierId: courier.id, type: 'courier' }, JWT_SECRET, { expiresIn: '7d' });
+}
+function courierRequired(req, res, next) {
+  const header = req.get('authorization') || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token) return bad(res, 'Courier authentication required.', 401);
+  try {
+    const payload = jwt.verify(token, JWT_SECRET);
+    if (payload.type !== 'courier' || !payload.courierId) return bad(res, 'Courier authentication required.', 401);
+    const courier = findById('couriers', payload.courierId);
+    if (!courier) return bad(res, 'Courier not found.', 401);
+    req.courier = courier;
+    next();
+  } catch {
+    return bad(res, 'Courier session expired. Please log in again.', 401);
+  }
+}
+function courierView(c) {
+  if (!c) return null;
+  const { pinHash, ...safe } = c;
+  return safe;
+}
+const STATUS_RANK = { pending: 0, confirmed: 1, preparing: 2, picked_up: 3, on_the_way: 4, delivered: 5, cancelled: 6 };
+function setOrderStatus(order, status, note = '') {
+  order.status = status;
+  order.updatedAt = new Date().toISOString();
+  order.timeline.push({ status, at: order.updatedAt, note });
+}
+function restockOrder(order) {
+  for (const li of order.items || []) {
+    const prod = findById('storeProducts', li.productId);
+    if (prod) prod.stock += li.qty;
+  }
+}
+function releaseCourier(order) {
+  if (order.courierId) {
+    const c = findById('couriers', order.courierId);
+    if (c && c.currentOrderId === order.id) { c.currentOrderId = null; c.updatedAt = new Date().toISOString(); }
+  }
+}
+function orderPublicView(order) {
+  const courier = order.courierId ? findById('couriers', order.courierId) : null;
+  return {
+    id: order.id, code: order.code, status: order.status,
+    createdAt: order.createdAt, updatedAt: order.updatedAt,
+    items: order.items, subtotal: order.subtotal, deliveryFee: order.deliveryFee,
+    total: order.total, distanceKm: order.distanceKm, etaMinutes: order.etaMinutes,
+    paymentMethod: order.paymentMethod, paymentStatus: order.paymentStatus,
+    timeline: order.timeline,
+    store: { name: order.storeName, city: order.storeCity, lat: order.storeLat, lng: order.storeLng },
+    customer: {
+      name: order.customer.name, province: order.customer.province,
+      city: order.customer.city, commune: order.customer.commune,
+      lat: order.customer.lat, lng: order.customer.lng
+    },
+    courier: courier ? {
+      name: courier.name, vehicle: courier.vehicle,
+      lat: order.delivery?.lat ?? null, lng: order.delivery?.lng ?? null,
+      updatedAt: order.delivery?.updatedAt ?? null
+    } : null
+  };
+}
+
+// Stores (public catalogue)
+app.get('/api/market/stores', (req, res) => {
+  const { province, city, q } = req.query;
+  let list = db.stores.filter(st => st.isOpen !== false);
+  if (province) list = list.filter(st => st.province === province);
+  if (city) list = list.filter(st => st.city === city);
+  if (q) {
+    const needle = String(q).toLowerCase();
+    list = list.filter(st => `${st.name} ${st.city} ${st.province}`.toLowerCase().includes(needle));
+  }
+  const stores = list.map(st => ({
+    ...st,
+    productCount: db.storeProducts.filter(pr => pr.storeId === st.id).length
+  }));
+  ok(res, { stores });
+});
+
+app.get('/api/market/stores/:id', (req, res) => {
+  const store = findById('stores', req.params.id);
+  if (!store) return bad(res, 'Store not found.', 404);
+  const products = db.storeProducts.filter(pr => pr.storeId === store.id);
+  ok(res, { store, products });
+});
+
+// Create an order (guest or logged in). Prices always come from the server.
+app.post('/api/market/orders', optionalAuth, (req, res) => {
+  const { storeId, items, customer, paymentMethod, note } = req.body || {};
+  const store = findById('stores', storeId);
+  if (!store) return bad(res, 'Store not found.', 404);
+  if (store.isOpen === false) return bad(res, 'This store is currently closed.', 400);
+  if (!Array.isArray(items) || items.length === 0) return bad(res, 'Your cart is empty.', 400);
+  if (!customer || !String(customer.name || '').trim() || !String(customer.phone || '').trim()) {
+    return bad(res, 'Name and phone number are required for delivery.', 400);
+  }
+  const lineItems = [];
+  let subtotal = 0;
+  for (const it of items) {
+    const product = findById('storeProducts', it.productId);
+    if (!product || product.storeId !== store.id) {
+      return bad(res, 'A product in your cart does not belong to this store.', 400);
+    }
+    const qty = Math.max(1, Math.min(999, parseInt(it.qty, 10) || 0));
+    if (product.stock < qty) return bad(res, `Not enough stock for ${product.name} (only ${product.stock} left).`, 400);
+    const lineTotal = round2(product.price * qty);
+    subtotal = round2(subtotal + lineTotal);
+    lineItems.push({ productId: product.id, foodId: product.foodId, name: product.name, qty, unitPrice: product.price, lineTotal });
+  }
+  const custLat = Number(customer.lat);
+  const custLng = Number(customer.lng);
+  const hasCoords = Number.isFinite(custLat) && Number.isFinite(custLng) && custLat !== 0 && custLng !== 0;
+  const distanceKm = hasCoords ? haversineKm({ lat: store.lat, lng: store.lng }, { lat: custLat, lng: custLng }) : null;
+  const deliveryFee = deliveryFeeFor(distanceKm, subtotal);
+  const id = uid();
+  const nowIso = new Date().toISOString();
+  const order = {
+    id, code: `MAB-${id.slice(0, 6).toUpperCase()}`,
+    userId: req.user ? req.user.id : null,
+    storeId: store.id, storeName: store.name, storeCity: store.city,
+    storeLat: store.lat, storeLng: store.lng,
+    customer: {
+      name: String(customer.name).slice(0, 80), phone: String(customer.phone).slice(0, 30),
+      address: String(customer.address || '').slice(0, 200),
+      province: customer.province || '', city: customer.city || '', commune: customer.commune || '',
+      lat: hasCoords ? custLat : null, lng: hasCoords ? custLng : null
+    },
+    items: lineItems, subtotal, deliveryFee, total: round2(subtotal + deliveryFee),
+    distanceKm, etaMinutes: etaMinutesFor(distanceKm),
+    paymentMethod: PAYMENT_METHODS.includes(paymentMethod) ? paymentMethod : 'Cash on delivery',
+    paymentStatus: 'pending', status: 'pending',
+    courierId: null, courierName: null,
+    note: String(note || '').slice(0, 300),
+    delivery: { lat: null, lng: null, updatedAt: null },
+    timeline: [{ status: 'pending', at: nowIso, note: '' }],
+    createdAt: nowIso, updatedAt: nowIso
+  };
+  for (const li of lineItems) {
+    const prod = findById('storeProducts', li.productId);
+    if (prod) prod.stock -= li.qty;
+  }
+  db.orders.push(order);
+  saveDb(true);
+  ok(res, { order }, 201);
+});
+
+// My orders (logged in)
+app.get('/api/market/orders/mine', authRequired, (req, res) => {
+  const orders = db.orders
+    .filter(o => o.userId === req.user.id)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  ok(res, { orders });
+});
+
+// Cancel a pending order (owner)
+app.post('/api/market/orders/:id/cancel', authRequired, (req, res) => {
+  const order = findById('orders', req.params.id);
+  if (!order || order.userId !== req.user.id) return bad(res, 'Order not found.', 404);
+  if (order.status !== 'pending') return bad(res, 'Only pending orders can be cancelled.', 400);
+  restockOrder(order);
+  setOrderStatus(order, 'cancelled', 'Cancelled by customer');
+  saveDb(true);
+  ok(res, { order });
+});
+
+// Public live tracking: order code + phone
+app.get('/api/market/orders/track', (req, res) => {
+  const code = String(req.query.code || '').trim().toUpperCase();
+  const order = db.orders.find(o => o.code === code);
+  if (!order) return bad(res, 'Order not found. Check the order code (e.g. MAB-AB12CD).', 404);
+  if (!phonesMatch(order.customer.phone, req.query.phone || '')) {
+    return bad(res, 'Phone number does not match this order.', 403);
+  }
+  ok(res, { order: orderPublicView(order) });
+});
+
+// Courier login (phone + PIN)
+app.post('/api/market/courier/login', async (req, res) => {
+  const { phone, pin } = req.body || {};
+  const norm = String(phone || '').replace(/\D/g, '');
+  const courier = db.couriers.find(c => {
+    const n = String(c.phone || '').replace(/\D/g, '');
+    return n && (n === norm || n.endsWith(norm.slice(-9)) || norm.endsWith(n.slice(-9)));
+  });
+  if (!courier) return bad(res, 'Courier not found. Check the phone number.', 404);
+  const valid = await bcrypt.compare(String(pin || ''), courier.pinHash);
+  if (!valid) return bad(res, 'Incorrect PIN.', 401);
+  ok(res, { token: signCourierToken(courier), courier: courierView(courier) });
+});
+
+// Courier: my assigned orders
+app.get('/api/courier/orders', courierRequired, (req, res) => {
+  const orders = db.orders
+    .filter(o => o.courierId === req.courier.id && !['delivered', 'cancelled'].includes(o.status))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  ok(res, { orders, courier: courierView(req.courier) });
+});
+
+// Courier: advance delivery status
+app.post('/api/courier/orders/:id/status', courierRequired, (req, res) => {
+  const order = findById('orders', req.params.id);
+  if (!order || order.courierId !== req.courier.id) return bad(res, 'Order not found for this courier.', 404);
+  const { status } = req.body || {};
+  if (!['picked_up', 'on_the_way', 'delivered'].includes(status)) {
+    return bad(res, 'Couriers can only set: picked_up, on_the_way, delivered.', 400);
+  }
+  if (['delivered', 'cancelled'].includes(order.status)) return bad(res, 'This order is already finished.', 400);
+  if (STATUS_RANK[status] <= STATUS_RANK[order.status]) return bad(res, 'This step is already done.', 400);
+  setOrderStatus(order, status, `By ${req.courier.name}`);
+  if (status === 'delivered') {
+    order.paymentStatus = 'paid';
+    releaseCourier(order);
+  }
+  saveDb(true);
+  ok(res, { order });
+});
+
+// Courier: live GPS position (browser geolocation or simulated route)
+app.post('/api/courier/location', courierRequired, (req, res) => {
+  const lat = Number(req.body?.lat);
+  const lng = Number(req.body?.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    return bad(res, 'Invalid GPS coordinates.', 400);
+  }
+  const nowIso = new Date().toISOString();
+  req.courier.lat = lat;
+  req.courier.lng = lng;
+  req.courier.updatedAt = nowIso;
+  const order = req.courier.currentOrderId ? findById('orders', req.courier.currentOrderId) : null;
+  if (order && !['delivered', 'cancelled'].includes(order.status)) {
+    order.delivery = { lat, lng, updatedAt: nowIso };
+    order.updatedAt = nowIso;
+  }
+  saveDb();
+  ok(res, { courier: courierView(req.courier) });
+});
+
+// Admin: orders management
+app.get('/api/admin/market/orders', authRequired, adminRequired, (req, res) => {
+  let orders = [...db.orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  if (req.query.status) orders = orders.filter(o => o.status === req.query.status);
+  ok(res, { orders });
+});
+
+app.patch('/api/admin/market/orders/:id', authRequired, adminRequired, (req, res) => {
+  const order = findById('orders', req.params.id);
+  if (!order) return bad(res, 'Order not found.', 404);
+  const { status, courierId, paymentStatus } = req.body || {};
+  if (courierId !== undefined) {
+    if (courierId === null || courierId === '') {
+      releaseCourier(order);
+      order.courierId = null;
+      order.courierName = null;
+    } else {
+      const courier = findById('couriers', courierId);
+      if (!courier) return bad(res, 'Courier not found.', 404);
+      releaseCourier(order);
+      order.courierId = courier.id;
+      order.courierName = courier.name;
+      courier.currentOrderId = order.id;
+      courier.updatedAt = new Date().toISOString();
+    }
+  }
+  if (paymentStatus !== undefined) {
+    if (!['pending', 'paid'].includes(paymentStatus)) return bad(res, 'Invalid payment status.', 400);
+    order.paymentStatus = paymentStatus;
+  }
+  if (status !== undefined) {
+    if (!ORDER_STATUSES.includes(status)) return bad(res, 'Invalid order status.', 400);
+    if (status !== order.status) {
+      if (status === 'cancelled' && order.status !== 'cancelled') restockOrder(order);
+      if (['delivered', 'cancelled'].includes(status)) releaseCourier(order);
+      setOrderStatus(order, status, 'Updated by admin');
+    }
+  }
+  order.updatedAt = new Date().toISOString();
+  saveDb(true);
+  ok(res, { order });
+});
+
+// Admin: stores CRUD
+app.post('/api/admin/market/stores', authRequired, adminRequired, (req, res) => {
+  const b = req.body || {};
+  if (!String(b.name || '').trim()) return bad(res, 'Store name is required.', 400);
+  const nowIso = new Date().toISOString();
+  const store = {
+    id: uid(), name: String(b.name).slice(0, 120),
+    province: String(b.province || '').slice(0, 60), city: String(b.city || '').slice(0, 60),
+    commune: String(b.commune || '').slice(0, 60), address: String(b.address || '').slice(0, 200),
+    phone: String(b.phone || '').slice(0, 30), hours: String(b.hours || '07:00 – 22:00').slice(0, 40),
+    lat: Number.isFinite(Number(b.lat)) ? Number(b.lat) : null,
+    lng: Number.isFinite(Number(b.lng)) ? Number(b.lng) : null,
+    rating: Number(b.rating) || 4.5, deliveryRadiusKm: Number(b.deliveryRadiusKm) || 25,
+    isOpen: b.isOpen !== false, createdAt: nowIso, updatedAt: nowIso
+  };
+  db.stores.push(store);
+  saveDb(true);
+  ok(res, { store }, 201);
+});
+app.put('/api/admin/market/stores/:id', authRequired, adminRequired, (req, res) => {
+  const store = findById('stores', req.params.id);
+  if (!store) return bad(res, 'Store not found.', 404);
+  const b = req.body || {};
+  for (const k of ['name', 'province', 'city', 'commune', 'address', 'phone', 'hours']) {
+    if (b[k] !== undefined) store[k] = String(b[k]);
+  }
+  if (b.lat !== undefined) store.lat = Number(b.lat);
+  if (b.lng !== undefined) store.lng = Number(b.lng);
+  if (b.rating !== undefined) store.rating = Number(b.rating);
+  if (b.isOpen !== undefined) store.isOpen = !!b.isOpen;
+  store.updatedAt = new Date().toISOString();
+  saveDb(true);
+  ok(res, { store });
+});
+app.delete('/api/admin/market/stores/:id', authRequired, adminRequired, (req, res) => {
+  const idx = db.stores.findIndex(s2 => s2.id === req.params.id);
+  if (idx === -1) return bad(res, 'Store not found.', 404);
+  const [removed] = db.stores.splice(idx, 1);
+  db.storeProducts = db.storeProducts.filter(pr => pr.storeId !== removed.id);
+  saveDb(true);
+  ok(res, { deleted: true });
+});
+
+// Admin: products CRUD
+app.post('/api/admin/market/products', authRequired, adminRequired, (req, res) => {
+  const b = req.body || {};
+  const store = findById('stores', b.storeId);
+  if (!store) return bad(res, 'Store not found.', 404);
+  const food = b.foodId ? findById('foods', b.foodId) : null;
+  const name = food ? food.name : String(b.name || '').trim();
+  if (!name) return bad(res, 'Product name (or foodId) is required.', 400);
+  const nowIso = new Date().toISOString();
+  const product = {
+    id: uid(), storeId: store.id, foodId: food ? food.id : null, slug: food ? food.slug : null,
+    name: name.slice(0, 160), category: food ? food.category : String(b.category || 'Other'),
+    servingName: food ? food.servingName : String(b.servingName || ''),
+    servingGrams: food ? food.servingGrams : Number(b.servingGrams) || 100,
+    price: Math.max(0, Number(b.price) || 0), currency: 'USD',
+    stock: Math.max(0, parseInt(b.stock, 10) || 0),
+    isOrganic: food ? !!food.isOrganic : !!b.isOrganic,
+    createdAt: nowIso, updatedAt: nowIso
+  };
+  db.storeProducts.push(product);
+  saveDb(true);
+  ok(res, { product }, 201);
+});
+app.put('/api/admin/market/products/:id', authRequired, adminRequired, (req, res) => {
+  const product = findById('storeProducts', req.params.id);
+  if (!product) return bad(res, 'Product not found.', 404);
+  const b = req.body || {};
+  if (b.price !== undefined) product.price = Math.max(0, Number(b.price) || 0);
+  if (b.stock !== undefined) product.stock = Math.max(0, parseInt(b.stock, 10) || 0);
+  if (b.name !== undefined) product.name = String(b.name).slice(0, 160);
+  if (b.isOpen !== undefined) product.isOpen = !!b.isOpen;
+  product.updatedAt = new Date().toISOString();
+  saveDb(true);
+  ok(res, { product });
+});
+app.delete('/api/admin/market/products/:id', authRequired, adminRequired, (req, res) => {
+  const idx = db.storeProducts.findIndex(pr => pr.id === req.params.id);
+  if (idx === -1) return bad(res, 'Product not found.', 404);
+  db.storeProducts.splice(idx, 1);
+  saveDb(true);
+  ok(res, { deleted: true });
+});
+
+// Admin: couriers CRUD
+app.get('/api/admin/market/couriers', authRequired, adminRequired, (_req, res) => {
+  ok(res, { couriers: db.couriers.map(courierView) });
+});
+app.post('/api/admin/market/couriers', authRequired, adminRequired, async (req, res) => {
+  const b = req.body || {};
+  if (!String(b.name || '').trim() || !String(b.phone || '').trim() || !String(b.pin || '').trim()) {
+    return bad(res, 'Name, phone and PIN are required.', 400);
+  }
+  const nowIso = new Date().toISOString();
+  const courier = {
+    id: uid(), name: String(b.name).slice(0, 80), phone: String(b.phone).slice(0, 30),
+    vehicle: String(b.vehicle || 'Moto').slice(0, 40),
+    province: String(b.province || '').slice(0, 60), city: String(b.city || '').slice(0, 60),
+    lat: Number.isFinite(Number(b.lat)) ? Number(b.lat) : null,
+    lng: Number.isFinite(Number(b.lng)) ? Number(b.lng) : null,
+    pinHash: await bcrypt.hash(String(b.pin), 10),
+    available: true, currentOrderId: null, createdAt: nowIso, updatedAt: nowIso
+  };
+  db.couriers.push(courier);
+  saveDb(true);
+  ok(res, { courier: courierView(courier) }, 201);
+});
+app.put('/api/admin/market/couriers/:id', authRequired, adminRequired, async (req, res) => {
+  const courier = findById('couriers', req.params.id);
+  if (!courier) return bad(res, 'Courier not found.', 404);
+  const b = req.body || {};
+  for (const k of ['name', 'phone', 'vehicle', 'province', 'city']) {
+    if (b[k] !== undefined) courier[k] = String(b[k]);
+  }
+  if (b.available !== undefined) courier.available = !!b.available;
+  if (b.lat !== undefined) courier.lat = Number(b.lat);
+  if (b.lng !== undefined) courier.lng = Number(b.lng);
+  if (b.pin) courier.pinHash = await bcrypt.hash(String(b.pin), 10);
+  courier.updatedAt = new Date().toISOString();
+  saveDb(true);
+  ok(res, { courier: courierView(courier) });
+});
+app.delete('/api/admin/market/couriers/:id', authRequired, adminRequired, (req, res) => {
+  const idx = db.couriers.findIndex(c => c.id === req.params.id);
+  if (idx === -1) return bad(res, 'Courier not found.', 404);
+  db.couriers.splice(idx, 1);
+  saveDb(true);
+  ok(res, { deleted: true });
+});
 
 app.use('/api', (_req, res) => bad(res, 'API route not found.', 404));
 // eslint-disable-next-line no-unused-vars

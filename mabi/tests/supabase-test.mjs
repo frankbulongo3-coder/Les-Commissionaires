@@ -120,6 +120,7 @@ try {
   check('boot seeded 49 foods', h1.counts?.foods === 49, `foods=${h1.counts?.foods}`);
   check('foods synced into Supabase tables', await waitFor(() => table('foods').size === 49), `mock foods=${table('foods').size}`);
   check('recipes synced (6)', table('recipes').size === 6, `mock recipes=${table('recipes').size}`);
+  check('market stores synced (8)', await waitFor(() => table('stores').size === 8), `mock stores=${table('stores').size}`);
 
   const reg = await fetch(`${BASE}/api/auth/register`, {
     method: 'POST',

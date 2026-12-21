@@ -15,13 +15,22 @@ import { GoalsPage } from './pages/GoalsPage';
 import { LoginPage, RegisterPage, AdminSetupPage } from './pages/AuthPages';
 import { ProfilePage } from './pages/ProfilePage';
 import { AdminPage } from './pages/AdminPage';
+import { MarketPage } from './pages/MarketPage';
+import { StorePage } from './pages/StorePage';
+import { CartPage } from './pages/CartPage';
+import { CheckoutPage } from './pages/CheckoutPage';
+import { TrackOrderPage } from './pages/TrackOrderPage';
+import { MyOrdersPage } from './pages/MyOrdersPage';
+import { CourierPage } from './pages/CourierPage';
+import { CartProvider } from './context/CartContext';
 
 const KNOWN_ROUTES = [
   'home', 'foods', 'food_detail', 'diary', 'recipes', 'recipe_detail',
-  'planner', 'progress', 'goals', 'profile', 'login', 'register', 'admin-setup', 'admin'
+  'planner', 'progress', 'goals', 'profile', 'login', 'register', 'admin-setup', 'admin',
+  'market', 'store_detail', 'cart', 'checkout', 'track_order', 'my_orders', 'courier'
 ];
 
-const PROTECTED = ['diary', 'planner', 'progress', 'profile'];
+const PROTECTED = ['diary', 'planner', 'progress', 'profile', 'my_orders'];
 
 function parseHash(): { route: string; param: string; query: URLSearchParams } {
   const raw = window.location.hash.replace(/^#\/?/, '');
@@ -141,6 +150,13 @@ const AppContent: React.FC = () => {
             {route === 'register' && <RegisterPage onNavigate={navigate} />}
             {route === 'admin-setup' && <AdminSetupPage onNavigate={navigate} />}
             {route === 'admin' && <AdminPage onNavigate={navigate} />}
+            {route === 'market' && <MarketPage onNavigate={navigate} />}
+            {route === 'store_detail' && <StorePage storeId={param} onNavigate={navigate} />}
+            {route === 'cart' && <CartPage onNavigate={navigate} />}
+            {route === 'checkout' && <CheckoutPage storeId={param} onNavigate={navigate} />}
+            {route === 'track_order' && <TrackOrderPage code={param} phone={query.get('phone') || undefined} onNavigate={navigate} />}
+            {route === 'my_orders' && <MyOrdersPage onNavigate={navigate} />}
+            {route === 'courier' && <CourierPage onNavigate={navigate} />}
           </>
         )}
       </main>
@@ -181,7 +197,9 @@ export default function App() {
       <ToastProvider>
         <LangProvider>
           <AuthProvider>
-            <AppContent />
+            <CartProvider>
+              <AppContent />
+            </CartProvider>
           </AuthProvider>
         </LangProvider>
       </ToastProvider>

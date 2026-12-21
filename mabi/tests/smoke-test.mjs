@@ -234,6 +234,66 @@ async function main() {
   check('inconsistent location → 400', r.status === 400);
   if (geoToken) await req('DELETE', '/api/auth/me', { token: geoToken }).catch(() => {});
 
+  // ---- Market: stores, orders & live GPS delivery ----
+  r = await req('GET', '/api/market/stores?province=Kinshasa');
+  const kinStores = r.data.stores || [];
+  check('GET market stores (Kinshasa) with GPS coords', r.status === 200 && kinStores.length >= 1 && kinStores.every(s2 => s2.lat != null && s2.lng != null), JSON.stringify(kinStores.map(s2 => s2.name)));
+  r = await req('GET', '/api/market/stores');
+  check('GET all market stores >= 8 (across the DRC)', r.status === 200 && (r.data.stores || []).length >= 8);
+  const kinStore = kinStores[0];
+  r = await req('GET', `/api/market/stores/${kinStore.id}`);
+  const kinProducts = r.data.products || [];
+  check('GET store detail with products', r.status === 200 && kinProducts.length >= 20);
+  const eggProd = kinProducts.find(p => p.slug === 'egg' && p.stock >= 2);
+  check('store product has price + stock', !!eggProd && eggProd.price > 0);
+  const mktPhone = '+243 810 555 010';
+  r = await req('POST', '/api/market/orders', { body: {
+    storeId: kinStore.id,
+    items: [{ productId: eggProd.id, qty: 2 }],
+    customer: { name: 'Market Tester', phone: mktPhone, address: '1, Bd du 30 Juin', province: 'Kinshasa', city: 'Kinshasa', commune: 'Gombe', lat: -4.31, lng: 15.29 },
+    paymentMethod: 'Mobile Money (M-Pesa)'
+  }});
+  const mktOrder = r.data.order || {};
+  check('POST market order computes totals + code', r.status === 201 && /^MAB-[0-9A-F]{6}$/.test(mktOrder.code || '') && mktOrder.subtotal === 0.8 && mktOrder.total >= mktOrder.subtotal && mktOrder.deliveryFee >= 0, JSON.stringify(mktOrder));
+  r = await req('GET', `/api/market/orders/track?code=${mktOrder.code}&phone=+243999000111`);
+  check('track with wrong phone → 403', r.status === 403);
+  r = await req('GET', `/api/market/orders/track?code=${mktOrder.code}&phone=${encodeURIComponent(mktPhone)}`);
+  check('track order by code+phone (no courier yet)', r.status === 200 && r.data.order.code === mktOrder.code && r.data.order.courier === null);
+  r = await req('POST', '/api/market/courier/login', { body: { phone: '+243 810 000 001', pin: '1234' } });
+  const courierToken = r.data.token;
+  check('courier login phone+PIN', r.status === 200 && !!courierToken && r.data.courier.name === 'Jean Mukendi', JSON.stringify(r.data?.courier));
+  // Reuse the admin created by this suite's own bootstrap (same stamp) if present
+  r = await req('POST', '/api/auth/login', { body: { email: `admin-${stamp}@mabi.local`, password: 'admin-password-1' } });
+  const mktAdminToken = r.status === 200 && r.data.user?.role === 'admin' ? r.data.token : null;
+  if (mktAdminToken && courierToken) {
+    r = await req('GET', '/api/admin/market/couriers', { token: mktAdminToken });
+    const mktCouriers = r.data.couriers || [];
+    const jean = mktCouriers.find(c => c.name === 'Jean Mukendi');
+    check('admin lists market couriers', r.status === 200 && mktCouriers.length >= 4 && !!jean);
+    r = await req('PATCH', `/api/admin/market/orders/${mktOrder.id}`, { token: mktAdminToken, body: { courierId: jean.id, status: 'preparing' } });
+    check('admin assigns courier + preparing', r.status === 200 && r.data.order.courierName === 'Jean Mukendi' && r.data.order.status === 'preparing', JSON.stringify(r.data?.order?.courierName));
+    r = await req('POST', '/api/courier/location', { token: courierToken, body: { lat: -4.315, lng: 15.295 } });
+    check('courier posts live GPS position', r.status === 200 && Math.abs((r.data.courier?.lat || 0) - -4.315) < 0.001, JSON.stringify(r.data?.courier?.lat));
+    r = await req('GET', `/api/market/orders/track?code=${mktOrder.code}&phone=${encodeURIComponent(mktPhone)}`);
+    check('customer tracking shows live courier position', r.status === 200 && !!r.data.order.courier && Math.abs((r.data.order.courier.lat || 0) - -4.315) < 0.001);
+    r = await req('POST', `/api/courier/orders/${mktOrder.id}/status`, { token: courierToken, body: { status: 'on_the_way' } });
+    check('courier marks on_the_way', r.status === 200 && r.data.order.status === 'on_the_way', JSON.stringify(r.data));
+    r = await req('POST', `/api/courier/orders/${mktOrder.id}/status`, { token: courierToken, body: { status: 'delivered' } });
+    check('courier delivers → payment paid', r.status === 200 && r.data.order.status === 'delivered' && r.data.order.paymentStatus === 'paid');
+  } else {
+    results.push('  • market courier flow skipped (no fresh admin token) — covered on fresh installs');
+  }
+  r = await req('POST', '/api/market/orders', { token, body: {
+    storeId: kinStore.id,
+    items: [{ productId: eggProd.id, qty: 1 }],
+    customer: { name: 'Mine Tester', phone: '+243 810 555 011', province: 'Kinshasa', city: 'Kinshasa', commune: 'Gombe', lat: -4.32, lng: 15.31 },
+    paymentMethod: 'Cash on delivery'
+  }});
+  const mineCode = r.data.order?.code;
+  check('logged-in user creates order', r.status === 201 && !!mineCode);
+  r = await req('GET', '/api/market/orders/mine', { token });
+  check('GET my orders lists the order', r.status === 200 && (r.data.orders || []).some(o => o.code === mineCode), JSON.stringify((r.data.orders || []).map(o => o.code)));
+
   // Cleanup our test user data (keeps the sample database tidy)
   await req('DELETE', '/api/auth/me', { token }).catch(() => {});
   await req('DELETE', '/api/auth/me', { token: guestToken }).catch(() => {});

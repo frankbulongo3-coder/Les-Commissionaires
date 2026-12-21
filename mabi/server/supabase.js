@@ -46,7 +46,11 @@ export const TABLES = {
   plannerItems: 'planner_items',
   favorites: 'favorites',
   subscriptions: 'subscriptions',
-  dayNotes: 'day_notes'
+  dayNotes: 'day_notes',
+  stores: 'stores',
+  storeProducts: 'store_products',
+  orders: 'orders',
+  couriers: 'couriers'
 };
 
 // Most records carry an `id`. Favorites ({userId, foodId}) and day notes

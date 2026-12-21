@@ -62,3 +62,7 @@ body {
 input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Leaflet map must stay below the sticky navbar and dropdowns */
+.leaflet-container { z-index: 0; font-family: inherit; }
+.leaflet-control-attribution { font-size: 9px !important; background: rgba(255,255,255,.7) !important; }

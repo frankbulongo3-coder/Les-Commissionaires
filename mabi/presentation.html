@@ -126,6 +126,8 @@
     <div class="card"><div class="ico">🏃</div><h3>Exercise</h3><p>Activities burned with the MET × body-weight × time formula.</p></div>
     <div class="card"><div class="ico">🍲</div><h3>Recipes</h3><p>Local recipes with automatic per-serving nutrition, time and difficulty.</p></div>
     <div class="card"><div class="ico">🗓️</div><h3>Planner &amp; goals</h3><p>Plan the week, generate the shopping list, set calorie &amp; macro goals.</p></div>
+    <div class="card"><div class="ico">🛒</div><h3>Supermarkets</h3><p>Order from 8 DRC supermarkets — verified foods with prices, stock &amp; delivery.</p></div>
+    <div class="card"><div class="ico">🛵</div><h3>Live GPS delivery</h3><p>Couriers share their real GPS position; customers follow them live on the map.</p></div>
   </div>
 </section>
 
@@ -162,9 +164,9 @@
 <section class="slide">
   <div class="kicker">Database · Base de données</div>
   <h2>Cloud database on <span class="accent">Supabase Postgres</span></h2>
-  <p class="lead">13 production tables with indexed <code>user_id</code> and <code>entry_date</code> columns. The server seeds the 49 foods automatically on first boot, syncs every change, and falls back to a local JSON file if the cloud is ever unreachable.</p>
+  <p class="lead">17 production tables with indexed <code>user_id</code> and <code>entry_date</code> columns. The server seeds the 49 foods automatically on first boot, syncs every change, and falls back to a local JSON file if the cloud is ever unreachable.</p>
   <div class="tables">
-    <span class="tbl"><b>users</b></span><span class="tbl"><b>foods</b></span><span class="tbl"><b>recipes</b></span><span class="tbl"><b>exercises</b></span><span class="tbl"><b>diary_entries</b></span><span class="tbl"><b>water_entries</b></span><span class="tbl"><b>weight_entries</b></span><span class="tbl"><b>exercise_logs</b></span><span class="tbl"><b>planner_items</b></span><span class="tbl"><b>favorites</b></span><span class="tbl"><b>subscriptions</b></span><span class="tbl"><b>day_notes</b></span><span class="tbl"><b>app_meta</b></span>
+    <span class="tbl"><b>users</b></span><span class="tbl"><b>foods</b></span><span class="tbl"><b>recipes</b></span><span class="tbl"><b>exercises</b></span><span class="tbl"><b>diary_entries</b></span><span class="tbl"><b>water_entries</b></span><span class="tbl"><b>weight_entries</b></span><span class="tbl"><b>exercise_logs</b></span><span class="tbl"><b>planner_items</b></span><span class="tbl"><b>favorites</b></span><span class="tbl"><b>subscriptions</b></span><span class="tbl"><b>day_notes</b></span><span class="tbl"><b>stores</b></span><span class="tbl"><b>store_products</b></span><span class="tbl"><b>orders</b></span><span class="tbl"><b>couriers</b></span><span class="tbl"><b>app_meta</b></span>
   </div>
   <div class="arch">
     <div class="box"><div style="font-size:2rem">🖥️</div><h3>React client</h3><p>Phone &amp; computer<br>FR / EN interface</p></div>
@@ -182,7 +184,7 @@
   <div class="grid">
     <div class="card"><div class="ico">⚛️</div><h3>React 19 + Vite</h3><p>TypeScript client, Tailwind CSS, hash routing — fast on any phone.</p></div>
     <div class="card"><div class="ico">🔐</div><h3>Secure accounts</h3><p>bcrypt password hashing, 30-day JWT sessions, admin roles &amp; ownership checks.</p></div>
-    <div class="card"><div class="ico">🧪</div><h3>62 automated tests</h3><p>52 API checks + 10 Supabase-mode checks — seeding, sync and reload verified.</p></div>
+    <div class="card"><div class="ico">🧪</div><h3>84 automated tests</h3><p>73 API checks + 11 Supabase-mode checks — including orders, couriers &amp; live GPS.</p></div>
     <div class="card"><div class="ico">🛰️</div><h3>Offline-friendly fallback</h3><p>If the cloud database is unreachable, the app keeps working on its local file.</p></div>
   </div>
 </section>
@@ -196,6 +198,30 @@
     <li>🟢 <b>Setup Node.js App</b> → <code>npm install</code> → Start. Or upload the flat <code>public_html</code> HTML bundle.</li>
     <li>☁️ Set <code>SUPABASE_URL</code> + <code>SUPABASE_SERVICE_KEY</code> → the cloud database takes over automatically.</li>
     <li>👑 First visit creates the <b>administrator account</b> — then everyone can register or continue as guest.</li>
+  </ul>
+</section>
+
+<!-- 9b · MARKETPLACE -->
+<section class="slide">
+  <div class="kicker">Marketplace · Supermarchés</div>
+  <h2>Groceries delivered,<br><span class="accent">orders tracked by GPS</span></h2>
+  <p class="lead">Eight supermarkets across the DRC sell the same verified foods — with real prices and stock. Order in a few taps, pay by <b>Mobile Money</b> (M-Pesa, Orange, Airtel) or cash on delivery.</p>
+  <div class="stats">
+    <div class="stat"><b>8</b><span>supermarkets — Kinshasa · Goma · Bukavu · Lubumbashi · Kolwezi · Matadi · Mbuji-Mayi · Kisangani</span></div>
+    <div class="stat"><b>$0</b><span>delivery fee on orders of $60+</span></div>
+    <div class="stat"><b>26</b><span>provinces covered by GPS tracking</span></div>
+  </div>
+</section>
+
+<!-- 9c · GPS TRACKING -->
+<section class="slide">
+  <div class="kicker">Live GPS · Suivi en direct</div>
+  <h2>Watch your courier arrive 🛵</h2>
+  <ul class="clean">
+    <li>🏪 → 🏠 The route runs from the store to your door, drawn live on an OpenStreetMap of the whole Congo.</li>
+    <li>📍 Couriers share their <b>real GPS position</b> from their phone (or simulate a route in demo).</li>
+    <li>🔄 Status flows: order received → confirmed → preparing → picked up → <b>on the way</b> → delivered.</li>
+    <li>📱 Tracking by order code + phone — no account needed, works everywhere in the DRC.</li>
   </ul>
 </section>
 

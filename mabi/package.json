@@ -2,7 +2,7 @@
   "name": "mabi",
   "version": "1.0.0",
   "private": true,
-  "description": "Mabi \u2014 Eat healthy, eat organic. Full business web app: verified food database, food diary, barcode lookup, water & weight tracking, recipes, meal planner and goals.",
+  "description": "Mabi — Eat healthy, eat organic. Full business web app: verified food database, food diary, barcode lookup, water & weight tracking, recipes, meal planner and goals.",
   "type": "module",
   "main": "index.js",
   "scripts": {
@@ -15,10 +15,12 @@
     "test:supabase": "node tests/supabase-test.mjs"
   },
   "dependencies": {
+    "@types/leaflet": "^1.9.23",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "express": "^5.2.1",
-    "jsonwebtoken": "^9.0.3"
+    "jsonwebtoken": "^9.0.3",
+    "leaflet": "^1.9.4"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

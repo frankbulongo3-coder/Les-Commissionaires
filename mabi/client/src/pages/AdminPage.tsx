@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ShieldCheck, Users, Apple, UtensilsCrossed, NotebookPen, Clock3, Crown,
-  Check, X, Trash2, RefreshCw, BadgeCheck
+  Check, X, Trash2, RefreshCw, BadgeCheck, Bike, Store as StoreIcon, Package
 } from 'lucide-react';
-import { api, fmt, prettyDate, type Food } from '../lib/api';
+import { api, fmt, prettyDate, type Food, type Store, type StoreProduct, type MarketOrder, type Courier } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
-import { Spinner, EmptyState, useToast, primaryBtn } from '../components/ui';
+import { Spinner, EmptyState, useToast, primaryBtn, ghostBtn, fieldCls, labelCls } from '../components/ui';
 import type { NavigateFn } from '../components/Navbar';
 import { useLang } from '../i18n';
 
@@ -231,6 +231,343 @@ export const AdminPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
         </table>
         <p className="mt-3 text-[11px] text-slate-400 flex items-center gap-1.5"><UtensilsCrossed className="w-3.5 h-3.5" /> {t('admin.safeguards')}</p>
       </section>
+
+      <MarketAdmin />
     </div>
   );
 };
+
+// ---------------------------------------------------------------------------
+// Marketplace & delivery administration (orders, stores, products, couriers)
+// ---------------------------------------------------------------------------
+const ORDER_STATUSES_ADMIN = ['pending', 'confirmed', 'preparing', 'picked_up', 'on_the_way', 'delivered', 'cancelled'];
+const adminSelectCls = 'rounded-lg border border-leaf-200 px-2 py-1.5 text-xs font-bold bg-white';
+
+const MarketAdmin: React.FC = () => {
+  const { t } = useLang();
+  const toast = useToast();
+  const [orders, setOrders] = useState<MarketOrder[]>([]);
+  const [stores, setStores] = useState<Store[]>([]);
+  const [couriers, setCouriers] = useState<Courier[]>([]);
+  const [foods, setFoods] = useState<Food[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [storeForm, setStoreForm] = useState({ name: '', province: '', city: '', address: '', phone: '', hours: '07:00 – 22:00', lat: '', lng: '' });
+  const [productStoreId, setProductStoreId] = useState('');
+  const [products, setProducts] = useState<StoreProduct[]>([]);
+  const [productForm, setProductForm] = useState({ foodId: '', price: '', stock: '' });
+  const [productDrafts, setProductDrafts] = useState<Record<string, { price: string; stock: string }>>({});
+  const [courierForm, setCourierForm] = useState({ name: '', phone: '', pin: '', vehicle: 'Moto', province: '', city: '' });
+
+  const loadProducts = useCallback(async (storeId: string) => {
+    if (!storeId) { setProducts([]); return; }
+    try {
+      const r = await api.market.store(storeId);
+      setProducts(r.products || []);
+    } catch { setProducts([]); }
+  }, []);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [o, s2, c, f] = await Promise.all([
+        api.market.adminOrders(),
+        api.market.stores(),
+        api.market.adminCouriers(),
+        api.foods.list({ limit: '300' })
+      ]);
+      setOrders(o.orders || []);
+      setStores(s2.stores || []);
+      setCouriers(c.couriers || []);
+      setFoods((f.foods || []).filter((x: Food) => x.verified));
+      setProductStoreId(prev => prev || (s2.stores?.[0]?.id || ''));
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t('common.tryAgain'), 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [toast, t]);
+
+  useEffect(() => { void loadAll(); }, [loadAll]);
+  useEffect(() => { void loadProducts(productStoreId); }, [productStoreId, loadProducts]);
+
+  const fail = (e: unknown) => toast(e instanceof Error ? e.message : t('common.tryAgain'), 'error');
+
+  const updateOrder = async (id: string, patch: Record<string, unknown>) => {
+    try {
+      const r = await api.market.adminUpdateOrder(id, patch);
+      setOrders(list => list.map(o => (o.id === id ? r.order : o)));
+      toast(t('admin.mSaved'));
+    } catch (e) { fail(e); }
+  };
+
+  const createStore = async () => {
+    if (!storeForm.name.trim()) return;
+    try {
+      await api.market.adminCreateStore({
+        ...storeForm,
+        lat: storeForm.lat ? Number(storeForm.lat) : null,
+        lng: storeForm.lng ? Number(storeForm.lng) : null
+      });
+      setStoreForm({ name: '', province: '', city: '', address: '', phone: '', hours: '07:00 – 22:00', lat: '', lng: '' });
+      toast(t('admin.mSaved'));
+      await loadAll();
+    } catch (e) { fail(e); }
+  };
+
+  const toggleStore = async (st: Store) => {
+    try {
+      await api.market.adminUpdateStore(st.id, { isOpen: !st.isOpen });
+      await loadAll();
+    } catch (e) { fail(e); }
+  };
+
+  const removeStore = async (id: string) => {
+    try {
+      await api.market.adminDeleteStore(id);
+      toast(t('admin.mDeleted'));
+      await loadAll();
+    } catch (e) { fail(e); }
+  };
+
+  const createProduct = async () => {
+    if (!productStoreId || !productForm.foodId) return;
+    try {
+      await api.market.adminCreateProduct({
+        storeId: productStoreId,
+        foodId: productForm.foodId,
+        price: Number(productForm.price) || 0,
+        stock: parseInt(productForm.stock, 10) || 0
+      });
+      setProductForm({ foodId: '', price: '', stock: '' });
+      toast(t('admin.mSaved'));
+      await loadProducts(productStoreId);
+    } catch (e) { fail(e); }
+  };
+
+  const saveProduct = async (prod: StoreProduct) => {
+    const draft = productDrafts[prod.id];
+    try {
+      await api.market.adminUpdateProduct(prod.id, {
+        price: draft?.price !== undefined && draft.price !== '' ? Number(draft.price) : prod.price,
+        stock: draft?.stock !== undefined && draft.stock !== '' ? parseInt(draft.stock, 10) || 0 : prod.stock
+      });
+      toast(t('admin.mSaved'));
+      await loadProducts(productStoreId);
+    } catch (e) { fail(e); }
+  };
+
+  const removeProduct = async (id: string) => {
+    try {
+      await api.market.adminDeleteProduct(id);
+      toast(t('admin.mDeleted'));
+      await loadProducts(productStoreId);
+    } catch (e) { fail(e); }
+  };
+
+  const createCourier = async () => {
+    if (!courierForm.name.trim() || !courierForm.phone.trim() || !courierForm.pin.trim()) return;
+    try {
+      await api.market.adminCreateCourier(courierForm);
+      setCourierForm({ name: '', phone: '', pin: '', vehicle: 'Moto', province: '', city: '' });
+      toast(t('admin.mSaved'));
+      await loadAll();
+    } catch (e) { fail(e); }
+  };
+
+  const toggleCourier = async (c: Courier) => {
+    try {
+      await api.market.adminUpdateCourier(c.id, { available: !c.available });
+      await loadAll();
+    } catch (e) { fail(e); }
+  };
+
+  const removeCourier = async (id: string) => {
+    try {
+      await api.market.adminDeleteCourier(id);
+      toast(t('admin.mDeleted'));
+      await loadAll();
+    } catch (e) { fail(e); }
+  };
+
+  const sectionCls = 'mt-8 bg-white border border-leaf-100 rounded-3xl shadow-sm p-5 sm:p-7';
+  const h2Cls = 'text-xl font-black text-leaf-950 flex items-center gap-2.5';
+
+  return (
+    <>
+      {/* Orders */}
+      <section className={sectionCls}>
+        <h2 className={h2Cls}><Package className="w-6 h-6 text-leaf-700" /> {t('admin.mTitle')} — {t('admin.mOrders')}</h2>
+        {loading ? (
+          <Spinner label={t('common.loading')} />
+        ) : orders.length === 0 ? (
+          <p className="mt-3 text-sm text-slate-400">—</p>
+        ) : (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-sm min-w-[760px]">
+              <thead>
+                <tr className="text-left text-xs uppercase tracking-wide text-slate-400 border-b border-leaf-100">
+                  <th className="py-2 pr-3">Code</th>
+                  <th className="py-2 pr-3">Client</th>
+                  <th className="py-2 pr-3">{t('admin.mStatus')}</th>
+                  <th className="py-2 pr-3">{t('admin.mAssign')}</th>
+                  <th className="py-2 pr-3">{t('admin.mPayment')}</th>
+                  <th className="py-2">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orders.map(o => (
+                  <tr key={o.id} className="border-b border-leaf-50 align-top">
+                    <td className="py-3 pr-3">
+                      <span className="font-black text-leaf-950">{o.code}</span>
+                      <span className="block text-[11px] text-slate-400">{o.storeName} · {o.items.reduce((s, i) => s + i.qty, 0)} item(s)</span>
+                    </td>
+                    <td className="py-3 pr-3">
+                      <span className="font-semibold text-leaf-950">{o.customer.name}</span>
+                      <span className="block text-[11px] text-slate-400">{o.customer.phone} · {o.customer.city}</span>
+                    </td>
+                    <td className="py-3 pr-3">
+                      <select value={o.status} onChange={e => void updateOrder(o.id, { status: e.target.value })} className={adminSelectCls}>
+                        {ORDER_STATUSES_ADMIN.map(s2 => <option key={s2} value={s2}>{t(`market.status.${s2}`)}</option>)}
+                      </select>
+                    </td>
+                    <td className="py-3 pr-3">
+                      <select value={o.courierId || ''} onChange={e => void updateOrder(o.id, { courierId: e.target.value || null })} className={adminSelectCls}>
+                        <option value="">{t('admin.mNoCourier')}</option>
+                        {couriers.map(c => <option key={c.id} value={c.id}>{c.name} ({c.city})</option>)}
+                      </select>
+                    </td>
+                    <td className="py-3 pr-3">
+                      <select value={o.paymentStatus} onChange={e => void updateOrder(o.id, { paymentStatus: e.target.value })} className={adminSelectCls}>
+                        <option value="pending">{t('track.unpaid')}</option>
+                        <option value="paid">{t('track.paid')}</option>
+                      </select>
+                      <span className="block text-[11px] text-slate-400 mt-1">{o.paymentMethod}</span>
+                    </td>
+                    <td className="py-3 font-black text-leaf-950">${Number(o.total).toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Stores */}
+      <section className={sectionCls}>
+        <h2 className={h2Cls}><StoreIcon className="w-6 h-6 text-leaf-700" /> {t('admin.mStores')}</h2>
+        <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div><label className={labelCls}>{t('admin.mStoreName')}</label><input value={storeForm.name} onChange={e => setStoreForm({ ...storeForm, name: e.target.value })} className={fieldCls} /></div>
+          <div><label className={labelCls}>{t('admin.mProvince')}</label><input value={storeForm.province} onChange={e => setStoreForm({ ...storeForm, province: e.target.value })} className={fieldCls} /></div>
+          <div><label className={labelCls}>{t('admin.mCity')}</label><input value={storeForm.city} onChange={e => setStoreForm({ ...storeForm, city: e.target.value })} className={fieldCls} /></div>
+          <div><label className={labelCls}>{t('admin.mPhone')}</label><input value={storeForm.phone} onChange={e => setStoreForm({ ...storeForm, phone: e.target.value })} className={fieldCls} /></div>
+          <div className="sm:col-span-2"><label className={labelCls}>{t('admin.mAddress')}</label><input value={storeForm.address} onChange={e => setStoreForm({ ...storeForm, address: e.target.value })} className={fieldCls} /></div>
+          <div><label className={labelCls}>{t('admin.mHours')}</label><input value={storeForm.hours} onChange={e => setStoreForm({ ...storeForm, hours: e.target.value })} className={fieldCls} /></div>
+          <div><label className={labelCls}>{t('admin.mLatLng')}</label>
+            <div className="flex gap-2">
+              <input value={storeForm.lat} onChange={e => setStoreForm({ ...storeForm, lat: e.target.value })} placeholder="lat" className={fieldCls} />
+              <input value={storeForm.lng} onChange={e => setStoreForm({ ...storeForm, lng: e.target.value })} placeholder="lng" className={fieldCls} />
+            </div>
+          </div>
+        </div>
+        <button onClick={() => void createStore()} disabled={!storeForm.name.trim()} className={`${primaryBtn} mt-4`}>{t('admin.mAddStore')}</button>
+
+        <ul className="mt-5 divide-y divide-leaf-50">
+          {stores.map(st => (
+            <li key={st.id} className="py-3 flex flex-wrap items-center gap-3">
+              <div className="flex-1 min-w-[200px]">
+                <span className="font-bold text-leaf-950">{st.name}</span>
+                <span className="block text-xs text-slate-400">{st.city}, {st.province} · {st.phone}</span>
+              </div>
+              <button onClick={() => void toggleStore(st)} className={`text-[11px] font-extrabold px-2.5 py-1.5 rounded-full border transition ${st.isOpen === false ? 'bg-red-50 text-red-600 border-red-200' : 'bg-leaf-50 text-leaf-700 border-leaf-200'}`}>
+                {st.isOpen === false ? t('admin.mClosed') : t('admin.mOpen')}
+              </button>
+              <button onClick={() => void removeStore(st.id)} className="text-slate-300 hover:text-red-500 transition" title={t('common.delete')}>
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Products */}
+      <section className={sectionCls}>
+        <h2 className={h2Cls}><Apple className="w-6 h-6 text-leaf-700" /> {t('admin.mProducts')}</h2>
+        <div className="mt-4">
+          <label className={labelCls}>{t('admin.mSelectStore')}</label>
+          <select value={productStoreId} onChange={e => setProductStoreId(e.target.value)} className={`${fieldCls} max-w-sm`}>
+            {stores.map(st => <option key={st.id} value={st.id}>{st.name}</option>)}
+          </select>
+        </div>
+
+        <div className="mt-4 grid sm:grid-cols-[1fr_140px_120px_auto] gap-3 items-end">
+          <div>
+            <label className={labelCls}>{t('admin.mFood')}</label>
+            <select value={productForm.foodId} onChange={e => setProductForm({ ...productForm, foodId: e.target.value })} className={fieldCls}>
+              <option value="">—</option>
+              {foods.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+            </select>
+          </div>
+          <div><label className={labelCls}>{t('admin.mPrice')}</label><input value={productForm.price} onChange={e => setProductForm({ ...productForm, price: e.target.value })} inputMode="decimal" className={fieldCls} /></div>
+          <div><label className={labelCls}>{t('admin.mStock')}</label><input value={productForm.stock} onChange={e => setProductForm({ ...productForm, stock: e.target.value })} inputMode="numeric" className={fieldCls} /></div>
+          <button onClick={() => void createProduct()} disabled={!productForm.foodId} className={primaryBtn}>{t('admin.mAddProduct')}</button>
+        </div>
+
+        <ul className="mt-5 divide-y divide-leaf-50">
+          {products.map(prod => {
+            const draft = productDrafts[prod.id] || { price: String(prod.price), stock: String(prod.stock) };
+            return (
+              <li key={prod.id} className="py-3 flex flex-wrap items-center gap-3">
+                <span className="flex-1 min-w-[180px] font-semibold text-leaf-950">{prod.name} <span className="text-xs font-normal text-slate-400">· {prod.category}</span></span>
+                <input
+                  value={draft.price}
+                  onChange={e => setProductDrafts({ ...productDrafts, [prod.id]: { ...draft, price: e.target.value } })}
+                  inputMode="decimal" className={`${fieldCls} !w-24 !py-1.5`} aria-label={t('admin.mPrice')}
+                />
+                <input
+                  value={draft.stock}
+                  onChange={e => setProductDrafts({ ...productDrafts, [prod.id]: { ...draft, stock: e.target.value } })}
+                  inputMode="numeric" className={`${fieldCls} !w-20 !py-1.5`} aria-label={t('admin.mStock')}
+                />
+                <button onClick={() => void saveProduct(prod)} className="text-leaf-700 hover:text-leaf-900" title={t('admin.mSaved')}><Check className="w-5 h-5" /></button>
+                <button onClick={() => void removeProduct(prod.id)} className="text-slate-300 hover:text-red-500 transition" title={t('common.delete')}><Trash2 className="w-4 h-4" /></button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {/* Couriers */}
+      <section className={sectionCls}>
+        <h2 className={h2Cls}><Bike className="w-6 h-6 text-leaf-700" /> {t('admin.mCouriers')}</h2>
+        <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div><label className={labelCls}>{t('admin.mName')}</label><input value={courierForm.name} onChange={e => setCourierForm({ ...courierForm, name: e.target.value })} className={fieldCls} /></div>
+          <div><label className={labelCls}>{t('admin.mPhone')}</label><input value={courierForm.phone} onChange={e => setCourierForm({ ...courierForm, phone: e.target.value })} className={fieldCls} /></div>
+          <div><label className={labelCls}>{t('admin.mPin')}</label><input value={courierForm.pin} onChange={e => setCourierForm({ ...courierForm, pin: e.target.value })} inputMode="numeric" className={fieldCls} /></div>
+          <div><label className={labelCls}>{t('admin.mVehicle')}</label><input value={courierForm.vehicle} onChange={e => setCourierForm({ ...courierForm, vehicle: e.target.value })} className={fieldCls} /></div>
+          <div><label className={labelCls}>{t('admin.mProvince')}</label><input value={courierForm.province} onChange={e => setCourierForm({ ...courierForm, province: e.target.value })} className={fieldCls} /></div>
+          <div><label className={labelCls}>{t('admin.mCity')}</label><input value={courierForm.city} onChange={e => setCourierForm({ ...courierForm, city: e.target.value })} className={fieldCls} /></div>
+        </div>
+        <button onClick={() => void createCourier()} disabled={!courierForm.name.trim() || !courierForm.pin.trim()} className={`${primaryBtn} mt-4`}>{t('admin.mAddCourier')}</button>
+
+        <ul className="mt-5 divide-y divide-leaf-50">
+          {couriers.map(c => (
+            <li key={c.id} className="py-3 flex flex-wrap items-center gap-3">
+              <div className="flex-1 min-w-[200px]">
+                <span className="font-bold text-leaf-950">{c.name}</span>
+                <span className="block text-xs text-slate-400">{c.phone} · {c.vehicle} · {c.city}, {c.province}</span>
+              </div>
+              <button onClick={() => void toggleCourier(c)} className={`text-[11px] font-extrabold px-2.5 py-1.5 rounded-full border transition ${c.available ? 'bg-leaf-50 text-leaf-700 border-leaf-200' : 'bg-slate-50 text-slate-500 border-slate-200'}`}>
+                {c.available ? t('admin.mOpen') : t('admin.mClosed')}
+              </button>
+              <button onClick={() => void removeCourier(c.id)} className="text-slate-300 hover:text-red-500 transition" title={t('common.delete')}>
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+};
+

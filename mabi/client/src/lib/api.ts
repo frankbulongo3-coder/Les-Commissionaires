@@ -22,6 +22,51 @@ export interface Food {
   isFavorite?: boolean;
 }
 
+export interface Store {
+  id: string; name: string; province: string; city: string; commune?: string;
+  address: string; phone: string; hours: string;
+  lat: number | null; lng: number | null; rating: number;
+  deliveryRadiusKm: number; isOpen: boolean; productCount?: number;
+}
+
+export interface StoreProduct {
+  id: string; storeId: string; foodId: string | null; slug?: string | null;
+  name: string; category: string; servingName: string; servingGrams: number;
+  price: number; currency: string; stock: number; isOrganic: boolean;
+}
+
+export interface OrderItem {
+  productId: string; foodId: string | null; name: string;
+  qty: number; unitPrice: number; lineTotal: number;
+}
+
+export interface MarketOrder {
+  id: string; code: string; status: string;
+  storeId?: string; storeName?: string; storeCity?: string;
+  storeLat?: number | null; storeLng?: number | null;
+  store?: { name: string; city: string; lat: number | null; lng: number | null };
+  customer: {
+    name: string; phone?: string; address?: string;
+    province: string; city: string; commune: string;
+    lat: number | null; lng: number | null;
+  };
+  items: OrderItem[]; subtotal: number; deliveryFee: number; total: number;
+  distanceKm: number | null; etaMinutes: number | null;
+  paymentMethod: string; paymentStatus: string;
+  courierId?: string | null; courierName?: string | null;
+  courier?: { name: string; vehicle: string; lat: number | null; lng: number | null; updatedAt: string | null } | null;
+  delivery?: { lat: number | null; lng: number | null; updatedAt: string | null };
+  timeline: { status: string; at: string; note?: string }[];
+  createdAt: string; updatedAt: string; userId?: string | null;
+}
+
+export interface Courier {
+  id: string; name: string; phone: string; vehicle: string;
+  province: string; city: string;
+  lat: number | null; lng: number | null;
+  available: boolean; currentOrderId: string | null;
+}
+
 export interface Recipe {
   id: string;
   slug: string;
@@ -79,6 +124,26 @@ async function request(path: string, options: RequestInit = {}) {
 }
 
 const body = (data: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(data) });
+
+export const COURIER_TOKEN_KEY = 'mabi_courier_token';
+
+// Courier endpoints use their own token (phone + PIN login), never the user JWT.
+async function courierRequest(path: string, options: RequestInit = {}) {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', ...((options.headers as Record<string, string>) || {}) };
+  const token = localStorage.getItem(COURIER_TOKEN_KEY);
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(path, { ...options, headers });
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(`Server unavailable (HTTP ${res.status}). Please try again in a moment.`);
+  }
+  const data = await res.json();
+  if (res.status === 401) localStorage.removeItem(COURIER_TOKEN_KEY);
+  if (!res.ok || data.success === false) {
+    throw new Error(data.error || `Request failed (HTTP ${res.status})`);
+  }
+  return data;
+}
 
 export const api = {
   health: () => request('/api/health'),
@@ -184,6 +249,41 @@ export const api = {
   },
 
   exportData: () => request('/api/export'),
+
+  market: {
+    stores: (params: Record<string, string> = {}) => {
+      const qs = new URLSearchParams(params).toString();
+      return request(`/api/market/stores${qs ? `?${qs}` : ''}`);
+    },
+    store: (id: string) => request(`/api/market/stores/${encodeURIComponent(id)}`),
+    createOrder: (data: Record<string, unknown>) => request('/api/market/orders', body(data)),
+    mine: () => request('/api/market/orders/mine'),
+    track: (code: string, phone: string) =>
+      request(`/api/market/orders/track?code=${encodeURIComponent(code)}&phone=${encodeURIComponent(phone)}`),
+    cancelOrder: (id: string) => request(`/api/market/orders/${encodeURIComponent(id)}/cancel`, body({})),
+    courierLogin: (data: Record<string, unknown>) => request('/api/market/courier/login', body(data)),
+    courierOrders: () => courierRequest('/api/courier/orders'),
+    courierSetStatus: (id: string, status: string) =>
+      courierRequest(`/api/courier/orders/${encodeURIComponent(id)}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
+    courierLocation: (lat: number, lng: number) =>
+      courierRequest('/api/courier/location', { method: 'POST', body: JSON.stringify({ lat, lng }) }),
+    adminOrders: () => request('/api/admin/market/orders'),
+    adminUpdateOrder: (id: string, data: Record<string, unknown>) =>
+      request(`/api/admin/market/orders/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    adminCouriers: () => request('/api/admin/market/couriers'),
+    adminCreateCourier: (data: Record<string, unknown>) => request('/api/admin/market/couriers', body(data)),
+    adminUpdateCourier: (id: string, data: Record<string, unknown>) =>
+      request(`/api/admin/market/couriers/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) }),
+    adminDeleteCourier: (id: string) => request(`/api/admin/market/couriers/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    adminCreateStore: (data: Record<string, unknown>) => request('/api/admin/market/stores', body(data)),
+    adminUpdateStore: (id: string, data: Record<string, unknown>) =>
+      request(`/api/admin/market/stores/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) }),
+    adminDeleteStore: (id: string) => request(`/api/admin/market/stores/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    adminCreateProduct: (data: Record<string, unknown>) => request('/api/admin/market/products', body(data)),
+    adminUpdateProduct: (id: string, data: Record<string, unknown>) =>
+      request(`/api/admin/market/products/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) }),
+    adminDeleteProduct: (id: string) => request(`/api/admin/market/products/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
 
   geography: {
     provinces: () => request('/api/geography/provinces'),
