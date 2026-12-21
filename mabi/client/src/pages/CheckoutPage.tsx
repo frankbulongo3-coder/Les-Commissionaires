@@ -200,14 +200,14 @@ export const CheckoutPage: React.FC<{ storeId: string; onNavigate: NavigateFn }>
               </div>
               <div>
                 <label className={labelCls}>{t('checkout.city')}</label>
-                <select value={cityId} onChange={e => { setCityId(e.target.value); setCommuneId(''); }} disabled={!provinceId} className={`${fieldCls} disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed`}>
+                <select value={cityId} onChange={e => { setCityId(e.target.value); setCommuneId(''); }} disabled={!provinceId} className={`${fieldCls} disabled:bg-slate-100 disabled:text-slate-500 disabled:opacity-90 disabled:cursor-not-allowed`}>
                   <option value="">—</option>
                   {cities.map(c => <option key={c.id} value={c.name || c.id}>{c.name}</option>)}
                 </select>
               </div>
               <div className="sm:col-span-2">
                 <label className={labelCls}>{t('checkout.commune')}</label>
-                <select value={communeId} onChange={e => setCommuneId(e.target.value)} disabled={!cityId} className={`${fieldCls} disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed`}>
+                <select value={communeId} onChange={e => setCommuneId(e.target.value)} disabled={!cityId} className={`${fieldCls} disabled:bg-slate-100 disabled:text-slate-500 disabled:opacity-90 disabled:cursor-not-allowed`}>
                   <option value="">—</option>
                   {communes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
@@ -234,7 +234,7 @@ export const CheckoutPage: React.FC<{ storeId: string; onNavigate: NavigateFn }>
                   key={opt.value}
                   type="button"
                   onClick={() => setPayment(opt.value)}
-                  className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left font-bold transition ${payment === opt.value ? 'border-leaf-600 bg-leaf-50 text-leaf-950' : 'border-leaf-100 bg-white text-slate-600 hover:border-leaf-300'}`}
+                  className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left font-bold transition ${payment === opt.value ? 'border-leaf-600 bg-leaf-50/90 text-leaf-950' : 'border-leaf-100 bg-white text-slate-600 hover:border-leaf-300'}`}
                 >
                   <span className="text-xl">{opt.icon}</span>
                   <span className="flex-1">{t(opt.labelKey)}</span>
@@ -248,7 +248,7 @@ export const CheckoutPage: React.FC<{ storeId: string; onNavigate: NavigateFn }>
 
         {/* Summary */}
         <aside className="bg-white border border-leaf-100 rounded-3xl shadow-sm overflow-hidden lg:sticky lg:top-24">
-          <div className="px-5 py-4 bg-leaf-50 border-b border-leaf-100 font-black text-leaf-950">{t('track.summary')}</div>
+          <div className="px-5 py-4 bg-leaf-50/90 border-b border-leaf-100 font-black text-leaf-950">{t('track.summary')}</div>
           <ul className="divide-y divide-leaf-50 max-h-72 overflow-y-auto">
             {lines.map(({ product, qty }) => (
               <li key={product.id} className="px-5 py-2.5 flex items-center gap-2 text-sm">

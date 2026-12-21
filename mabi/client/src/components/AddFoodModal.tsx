@@ -174,7 +174,7 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
       key={food.id}
       onClick={() => { pick(food); if (gramsHint) setGrams(gramsHint); }}
       className={`w-full flex items-center gap-3 text-left p-3 rounded-2xl border transition ${
-        selected?.id === food.id ? 'border-leaf-500 bg-leaf-50' : 'border-leaf-100 hover:border-leaf-300 hover:bg-leaf-50'
+        selected?.id === food.id ? 'border-leaf-500 bg-leaf-50/90' : 'border-leaf-100 hover:border-leaf-300 hover:bg-leaf-50/90'
       }`}
     >
       <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${categoryTint(food.category)}`}>
@@ -188,7 +188,7 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
           <span className="text-[11px] text-slate-400">{fmt(food.nutrients.calories)} kcal / 100g</span>
         </span>
       </span>
-      {gramsHint ? <span className="text-[11px] font-bold text-leaf-700 bg-leaf-50 px-2 py-1 rounded-full shrink-0">{t('diary.last', { g: gramsHint })}</span> : null}
+      {gramsHint ? <span className="text-[11px] font-bold text-leaf-700 bg-leaf-50/90 px-2 py-1 rounded-full shrink-0">{t('diary.last', { g: gramsHint })}</span> : null}
     </button>
   );
 
@@ -258,12 +258,12 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
           {scanning ? (
             <div className="relative rounded-2xl overflow-hidden bg-black aspect-video">
               <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
-              <button onClick={stopScan} className="absolute top-3 right-3 bg-black text-white rounded-full p-2" aria-label={t('diary.stopScan')}><X className="w-4 h-4" /></button>
+              <button onClick={stopScan} className="absolute top-3 right-3 bg-black/80 text-white rounded-full p-2" aria-label={t('diary.stopScan')}><X className="w-4 h-4" /></button>
               <div className="absolute inset-x-8 top-1/2 h-10 -translate-y-1/2 border-2 border-leaf-400 rounded-xl pointer-events-none" />
               <p className="absolute bottom-3 inset-x-0 text-center text-white text-xs font-bold">{t('diary.pointBarcode')}</p>
             </div>
           ) : null}
-          {scanError && <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">{scanError}</p>}
+          {scanError && <p className="text-xs font-semibold text-amber-700 bg-amber-50/90 border border-amber-100 rounded-xl px-3 py-2">{scanError}</p>}
           <div className="flex gap-2">
             <input
               value={barcode} onChange={e => setBarcode(e.target.value)}
@@ -275,7 +275,7 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
             <button onClick={() => void lookupBarcode(barcode)} className={primaryBtn}><Search className="w-4 h-4" /> {t('foods.lookup')}</button>
           </div>
           {!scanning && (
-            <button onClick={() => void startScan()} className="w-full inline-flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-leaf-300 text-leaf-800 font-bold text-sm py-3 hover:bg-leaf-50 transition">
+            <button onClick={() => void startScan()} className="w-full inline-flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-leaf-300 text-leaf-800 font-bold text-sm py-3 hover:bg-leaf-50/90 transition">
               <ScanLine className="w-5 h-5" /> {t('diary.scanBtn')}
             </button>
           )}
@@ -367,7 +367,7 @@ export const AddFoodModal: React.FC<Props> = ({ open, onClose, date, defaultMeal
           {preview && (
             <div className="grid grid-cols-4 gap-2 text-center">
               {([['food.calories', preview.calories, 'kcal', 0], ['food.protein', preview.protein, 'g', 1], ['food.carbs', preview.carbs, 'g', 1], ['food.fat', preview.fat, 'g', 1]] as const).map(([labelKey, v, unit, dec]) => (
-                <div key={labelKey} className="bg-leaf-50 rounded-xl py-2.5 px-1">
+                <div key={labelKey} className="bg-leaf-50/90 rounded-xl py-2.5 px-1">
                   <p className="text-base font-extrabold text-leaf-950 leading-none">{fmt(v, dec)}</p>
                   <p className="text-[10px] font-bold text-slate-400 mt-1">{t(labelKey)} · {unit}</p>
                 </div>

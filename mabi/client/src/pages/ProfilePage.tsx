@@ -136,7 +136,7 @@ export const ProfilePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }
             <h2 className="mt-3 font-extrabold text-leaf-950 text-lg">{user.name}</h2>
             <p className="text-sm text-slate-400">{user.email}</p>
             <div className="flex justify-center gap-1.5 mt-3 flex-wrap">
-              <span className="text-[10px] font-extrabold uppercase tracking-wide bg-leaf-50 text-leaf-700 border border-leaf-100 px-2.5 py-1 rounded-full capitalize">
+              <span className="text-[10px] font-extrabold uppercase tracking-wide bg-leaf-50/90 text-leaf-700 border border-leaf-100 px-2.5 py-1 rounded-full capitalize">
                 {user.role === 'owner' ? t('admin.roleOwner') : user.role === 'admin' ? t('admin.roleAdmin') : user.role === 'guest' ? t('profile.roleGuest') : t('admin.roleUser')}
               </span>
               {isPlus ? (
@@ -146,7 +146,7 @@ export const ProfilePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }
               )}
             </div>
             {subscription?.status === 'pending' && (
-              <p className="mt-3 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
+              <p className="mt-3 text-xs font-bold text-amber-700 bg-amber-50/90 border border-amber-100 rounded-xl px-3 py-2">
                 {t('profile.plusPending', { ref: subscription.reference || '—' })}
               </p>
             )}
@@ -164,7 +164,7 @@ export const ProfilePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }
                 [String(myFoods.length), t('profile.statFoods')],
                 [String(myRecipes.length), t('profile.statRecipes')]
               ].map(([v, l]) => (
-                <div key={l} className="bg-leaf-50 rounded-2xl py-3">
+                <div key={l} className="bg-leaf-50/90 rounded-2xl py-3">
                   <p className="font-black text-leaf-950">{v}</p>
                   <p className="text-[10px] font-bold text-slate-400">{l}</p>
                 </div>
@@ -180,12 +180,12 @@ export const ProfilePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }
               <h4 className="text-sm font-extrabold text-red-600 flex items-center gap-1.5"><Trash2 className="w-4 h-4" /> {t('profile.danger')}</h4>
               <p className="text-xs text-slate-500 mt-1">{t('profile.dangerText')}</p>
               {!confirmDelete ? (
-                <button onClick={() => setConfirmDelete(true)} className="mt-2.5 w-full inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-sm font-bold py-2.5 transition">{t('profile.deleteAccountBtn')}</button>
+                <button onClick={() => setConfirmDelete(true)} className="mt-2.5 w-full inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50/90 text-sm font-bold py-2.5 transition">{t('profile.deleteAccountBtn')}</button>
               ) : (
-                <div className="mt-2.5 bg-red-50 border border-red-200 rounded-xl p-3 space-y-2">
+                <div className="mt-2.5 bg-red-50/90 border border-red-200 rounded-xl p-3 space-y-2">
                   <p className="text-xs font-bold text-red-700 text-center">{t('profile.deleteConfirm')}</p>
                   <div className="flex gap-2">
-                    <button onClick={() => void deleteAccount()} disabled={deleting} className="flex-1 bg-red-600 hover:bg-red-500 text-white text-xs font-extrabold py-2.5 rounded-xl transition disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed">
+                    <button onClick={() => void deleteAccount()} disabled={deleting} className="flex-1 bg-red-600 hover:bg-red-500 text-white text-xs font-extrabold py-2.5 rounded-xl transition disabled:bg-slate-300 disabled:text-slate-600 disabled:opacity-90 disabled:cursor-not-allowed">
                       {deleting ? t('profile.deleting') : t('profile.yesDelete')}
                     </button>
                     <button onClick={() => setConfirmDelete(false)} className="flex-1 border border-red-200 text-red-600 text-xs font-extrabold py-2.5 rounded-xl">{t('profile.keepAccount')}</button>
@@ -250,7 +250,7 @@ export const ProfilePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }
               </div>
             </div>
             {user.targets && (
-              <p className="mt-4 text-sm font-semibold text-slate-500 bg-leaf-50 border border-leaf-100 rounded-2xl px-4 py-3">
+              <p className="mt-4 text-sm font-semibold text-slate-500 bg-leaf-50/90 border border-leaf-100 rounded-2xl px-4 py-3">
                 {t('profile.targetsPrefix')} <b className="text-leaf-900">{fmt(user.targets.calories)} kcal</b> · {t('profile.targetsUnit', { p: fmt(user.targets.protein), c: fmt(user.targets.carbs), f: fmt(user.targets.fat), fi: fmt(user.targets.fiber), w: fmt(user.targets.waterMl) })}
               </p>
             )}
@@ -273,7 +273,7 @@ export const ProfilePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }
                           <span className="block text-sm font-bold text-leaf-950 truncate">{f.name}</span>
                           <span className="block text-[11px] text-slate-400">{fmt(f.nutrients.calories)} kcal / 100 g · {f.category}</span>
                         </button>
-                        {f.verified ? <VerifiedBadge /> : <span className="text-[10px] font-bold uppercase bg-amber-50 text-amber-700 border border-amber-100 px-2 py-0.5 rounded-full">{t('profile.awaiting')}</span>}
+                        {f.verified ? <VerifiedBadge /> : <span className="text-[10px] font-bold uppercase bg-amber-50/90 text-amber-700 border border-amber-100 px-2 py-0.5 rounded-full">{t('profile.awaiting')}</span>}
                         {f.isOrganic && <OrganicBadge />}
                       </li>
                     ))}
@@ -309,7 +309,7 @@ export const ProfilePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }
                 ) : (
                   <div className="flex flex-wrap gap-2 mt-3">
                     {favorites.map(f => (
-                      <button key={f.id} onClick={() => onNavigate('food_detail', f.slug || f.id)} className="bg-leaf-50 hover:bg-leaf-100 border border-leaf-100 rounded-full pl-3 pr-3.5 py-2 text-xs font-bold text-leaf-900 transition">
+                      <button key={f.id} onClick={() => onNavigate('food_detail', f.slug || f.id)} className="bg-leaf-50/90 hover:bg-leaf-100 border border-leaf-100 rounded-full pl-3 pr-3.5 py-2 text-xs font-bold text-leaf-900 transition">
                         ♥ {f.name} · {fmt(f.nutrients.calories)} kcal
                       </button>
                     ))}

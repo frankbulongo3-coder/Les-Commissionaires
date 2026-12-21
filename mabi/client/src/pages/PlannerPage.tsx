@@ -169,7 +169,7 @@ export const PlannerPage: React.FC<{ onNavigate: NavigateFn; initialRecipe?: str
       </div>
 
       {!isPlus && (
-        <div className="mt-5 flex flex-col sm:flex-row sm:items-center gap-3 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3">
+        <div className="mt-5 flex flex-col sm:flex-row sm:items-center gap-3 bg-amber-50/90 border border-amber-200 rounded-2xl px-4 py-3">
           <Lock className="w-5 h-5 text-amber-600 shrink-0" />
           <p className="text-sm font-semibold text-amber-800 flex-1">
             {t('planner.plusNote')}
@@ -196,7 +196,7 @@ export const PlannerPage: React.FC<{ onNavigate: NavigateFn; initialRecipe?: str
                     {MEALS.map(meal => {
                       const item = itemFor(date, meal);
                       return item ? (
-                        <div key={meal} className="bg-leaf-50 border border-leaf-100 rounded-xl p-2.5 group">
+                        <div key={meal} className="bg-leaf-50/90 border border-leaf-100 rounded-xl p-2.5 group">
                           <p className="text-[9px] font-extrabold uppercase tracking-wide text-leaf-600">{t('meal.' + meal)}</p>
                           <p className="text-xs font-bold text-leaf-950 leading-snug mt-0.5 line-clamp-2">{item.name}</p>
                           <p className="text-[10px] font-semibold text-slate-400 mt-0.5">{fmt(item.nutrients?.calories)} kcal · {item.refType === 'recipe' ? t('planner.oneServing') : `${fmt(item.grams)} g`}</p>
@@ -205,11 +205,11 @@ export const PlannerPage: React.FC<{ onNavigate: NavigateFn; initialRecipe?: str
                               <NotebookPen className="w-3 h-3" /> {t('diary.log')}
                             </button>
                             <button onClick={() => openPicker(date, meal)} className="px-2 rounded-lg border border-leaf-200 text-leaf-700 hover:bg-white transition" title={t('planner.changeTitle')}><Plus className="w-3.5 h-3.5" /></button>
-                            <button onClick={() => void clearItem(date, meal)} className="px-2 rounded-lg border border-red-100 text-red-400 hover:bg-red-50 transition" title={t('planner.clearTitle')}><X className="w-3.5 h-3.5" /></button>
+                            <button onClick={() => void clearItem(date, meal)} className="px-2 rounded-lg border border-red-100 text-red-400 hover:bg-red-50/90 transition" title={t('planner.clearTitle')}><X className="w-3.5 h-3.5" /></button>
                           </div>
                         </div>
                       ) : (
-                        <button key={meal} onClick={() => openPicker(date, meal)} className="w-full text-left border border-dashed border-leaf-200 hover:border-leaf-400 hover:bg-leaf-50 rounded-xl px-2.5 py-2 transition group">
+                        <button key={meal} onClick={() => openPicker(date, meal)} className="w-full text-left border border-dashed border-leaf-200 hover:border-leaf-400 hover:bg-leaf-50/90 rounded-xl px-2.5 py-2 transition group">
                           <span className="block text-[9px] font-extrabold uppercase tracking-wide text-slate-400 group-hover:text-leaf-600">{t('meal.' + meal)}</span>
                           <span className="flex items-center gap-1 text-[11px] font-bold text-slate-400 group-hover:text-leaf-700 mt-0.5"><Plus className="w-3 h-3" /> {t('planner.planMeal')}</span>
                         </button>
@@ -232,7 +232,7 @@ export const PlannerPage: React.FC<{ onNavigate: NavigateFn; initialRecipe?: str
                 <ul className="mt-4 space-y-1.5 max-h-[46vh] overflow-y-auto pr-1">
                   {grocery.map(g => (
                     <li key={g.foodId}>
-                      <label className="flex items-center gap-2.5 bg-leaf-800 hover:bg-leaf-700 border border-leaf-600 rounded-xl px-3 py-2 cursor-pointer transition">
+                      <label className="flex items-center gap-2.5 bg-white/15 hover:bg-white/25 border border-white/25 rounded-xl px-3 py-2 cursor-pointer transition">
                         <input type="checkbox" checked={!!checked[g.foodId]} onChange={() => toggleChecked(g.foodId)} className="w-4.5 h-4.5 w-5 h-5 rounded accent-lime-400 shrink-0" />
                         <span className={`flex-1 text-sm font-semibold truncate ${checked[g.foodId] ? 'line-through text-white/40' : ''}`}>{g.foodName}</span>
                         <span className="text-xs font-extrabold text-lime-300 shrink-0">{fmt(g.grams)} g</span>
@@ -241,7 +241,7 @@ export const PlannerPage: React.FC<{ onNavigate: NavigateFn; initialRecipe?: str
                   ))}
                 </ul>
                 <div className="flex gap-2 mt-4">
-                  <button onClick={copyGrocery} className="flex-1 inline-flex items-center justify-center gap-1.5 bg-leaf-800 hover:bg-leaf-700 text-xs font-extrabold py-2.5 rounded-xl transition"><Copy className="w-3.5 h-3.5" /> {t('planner.copyList')}</button>
+                  <button onClick={copyGrocery} className="flex-1 inline-flex items-center justify-center gap-1.5 bg-white/15 hover:bg-white/25 text-xs font-extrabold py-2.5 rounded-xl transition"><Copy className="w-3.5 h-3.5" /> {t('planner.copyList')}</button>
                   <button onClick={() => window.print()} className="flex-1 inline-flex items-center justify-center gap-1.5 bg-lime-400 hover:bg-lime-300 text-leaf-950 text-xs font-extrabold py-2.5 rounded-xl transition"><Printer className="w-3.5 h-3.5" /> {t('planner.print')}</button>
                 </div>
               </>
@@ -274,7 +274,7 @@ export const PlannerPage: React.FC<{ onNavigate: NavigateFn; initialRecipe?: str
           <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
             {pickerBusy && <p className="text-center py-4"><Loader2 className="w-5 h-5 animate-spin mx-auto text-leaf-600" /></p>}
             {!pickerBusy && pickerTab === 'food' && pickerFoods.map(f => (
-              <button key={f.id} onClick={() => void assign('food', f.id, f)} className="w-full flex items-center gap-3 text-left p-3 rounded-2xl border border-leaf-100 hover:border-leaf-400 hover:bg-leaf-50 transition">
+              <button key={f.id} onClick={() => void assign('food', f.id, f)} className="w-full flex items-center gap-3 text-left p-3 rounded-2xl border border-leaf-100 hover:border-leaf-400 hover:bg-leaf-50/90 transition">
                 <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${categoryTint(f.category)}`}><CategoryIcon category={f.category} className="w-5 h-5" /></span>
                 <span className="flex-1 min-w-0">
                   <span className="block text-sm font-bold text-leaf-950 truncate">{f.name}</span>
@@ -284,7 +284,7 @@ export const PlannerPage: React.FC<{ onNavigate: NavigateFn; initialRecipe?: str
               </button>
             ))}
             {!pickerBusy && pickerTab === 'recipe' && pickerRecipes.map(r => (
-              <button key={r.id} onClick={() => void assign('recipe', r.id)} className="w-full flex items-center gap-3 text-left p-3 rounded-2xl border border-leaf-100 hover:border-leaf-400 hover:bg-leaf-50 transition">
+              <button key={r.id} onClick={() => void assign('recipe', r.id)} className="w-full flex items-center gap-3 text-left p-3 rounded-2xl border border-leaf-100 hover:border-leaf-400 hover:bg-leaf-50/90 transition">
                 <img src="buddha-bowl.jpg" alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
                 <span className="flex-1 min-w-0">
                   <span className="block text-sm font-bold text-leaf-950 truncate">{r.name}</span>

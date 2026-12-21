@@ -75,7 +75,7 @@ export const MyOrdersPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate 
               <span className="font-black text-leaf-950">{money(o.total)} <span className="text-xs font-semibold text-slate-400">· {o.paymentMethod}</span></span>
               <div className="flex gap-2">
                 {o.status === 'pending' && (
-                  <button onClick={() => void cancel(o)} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-sm font-bold px-3.5 py-2 transition">
+                  <button onClick={() => void cancel(o)} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 text-red-600 hover:bg-red-50/90 text-sm font-bold px-3.5 py-2 transition">
                     <XCircle className="w-4 h-4" /> {t('orders.cancelBtn')}
                   </button>
                 )}

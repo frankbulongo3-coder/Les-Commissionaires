@@ -256,7 +256,7 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
             <button onClick={() => void login()} disabled={loggingIn || !phone.trim() || !pin.trim()} className={`${primaryBtn} w-full !py-3`}>
               <LogIn className="w-4 h-4" /> {loggingIn ? t('courier.loggingIn') : t('courier.login')}
             </button>
-            <p className="rounded-2xl bg-leaf-50 border border-leaf-100 px-4 py-3 text-xs text-leaf-900 leading-relaxed">
+            <p className="rounded-2xl bg-leaf-50/90 border border-leaf-100 px-4 py-3 text-xs text-leaf-900 leading-relaxed">
               🧪 {t('courier.demoHint')}
             </p>
           </div>
@@ -306,7 +306,7 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
           {/* Selected delivery */}
           {selected && (
             <div className="bg-white border border-leaf-100 rounded-3xl shadow-sm overflow-hidden animate-fade-up">
-              <div className="px-5 py-4 bg-leaf-50 border-b border-leaf-100 flex flex-wrap items-center justify-between gap-2">
+              <div className="px-5 py-4 bg-leaf-50/90 border-b border-leaf-100 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-lg font-black text-leaf-950">{selected.code}</p>
                   <p className="text-xs text-slate-500">{selected.storeName}</p>
@@ -317,7 +317,7 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
               </div>
 
               <div className="p-5 space-y-4">
-                <div className="rounded-2xl bg-leaf-50 border border-leaf-100 px-4 py-3 text-sm space-y-1.5">
+                <div className="rounded-2xl bg-leaf-50/90 border border-leaf-100 px-4 py-3 text-sm space-y-1.5">
                   <p className="font-bold text-leaf-950 flex items-center gap-2"><MapPin className="w-4 h-4 text-leaf-600" /> {t('courier.customer')}: {selected.customer.name}</p>
                   <p className="text-slate-600">{t('courier.destination')}: {selected.customer.address ? `${selected.customer.address}, ` : ''}{selected.customer.commune}, {selected.customer.city} — {selected.customer.province}</p>
                   {selected.customer.phone && (
@@ -408,7 +408,7 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
                   value={pickupCodeInput} onChange={e => setPickupCodeInput(e.target.value.replace(/\D/g, ''))} />
                 <div className="flex gap-2">
                   <a href={directionsUrl(activeParcel.pickup)} target="_blank" rel="noreferrer" aria-label={t('pkg.navigatePickup')}
-                    className="w-12 rounded-2xl bg-leaf-50 border border-leaf-200 text-leaf-700 flex items-center justify-center shrink-0">
+                    className="w-12 rounded-2xl bg-leaf-50/90 border border-leaf-200 text-leaf-700 flex items-center justify-center shrink-0">
                     <Navigation className="w-5 h-5" />
                   </a>
                   <button onClick={() => void parcelAct('picked_up', pickupCodeInput)} className={`${primaryBtn} flex-1 !py-3`}>
@@ -421,7 +421,7 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
             {activeParcel.status === 'picked_up' && (
               <div className="mt-3 flex gap-2">
                 <a href={directionsUrl(activeParcel.dropoff)} target="_blank" rel="noreferrer" aria-label={t('pkg.navigateDrop')}
-                  className="w-12 rounded-2xl bg-leaf-50 border border-leaf-200 text-leaf-700 flex items-center justify-center shrink-0">
+                  className="w-12 rounded-2xl bg-leaf-50/90 border border-leaf-200 text-leaf-700 flex items-center justify-center shrink-0">
                   <Navigation className="w-5 h-5" />
                 </a>
                 <button onClick={() => void parcelAct('on_the_way')} className={`${primaryBtn} flex-1 !py-3`}>
@@ -437,7 +437,7 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
                   value={dropoffCodeInput} onChange={e => setDropoffCodeInput(e.target.value.replace(/\D/g, ''))} />
                 <div className="flex gap-2">
                   <a href={directionsUrl(activeParcel.dropoff)} target="_blank" rel="noreferrer" aria-label={t('pkg.navigateDrop')}
-                    className="w-12 rounded-2xl bg-leaf-50 border border-leaf-200 text-leaf-700 flex items-center justify-center shrink-0">
+                    className="w-12 rounded-2xl bg-leaf-50/90 border border-leaf-200 text-leaf-700 flex items-center justify-center shrink-0">
                     <Navigation className="w-5 h-5" />
                   </a>
                   <button onClick={() => void parcelAct('delivered', dropoffCodeInput)}

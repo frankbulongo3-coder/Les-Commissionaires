@@ -115,7 +115,7 @@ export const AdminPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
             [Crown, `${fmt(stats.pendingSubscriptions)} ${t('admin.pendingWord')}`, t('admin.plusPending')]
           ].map(([Icon, v, l]: any) => (
             <div key={l} className="bg-white border border-leaf-100 rounded-[20px] p-4 shadow-sm">
-              <span className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><Icon className="w-5 h-5" /></span>
+              <span className="w-9 h-9 rounded-xl bg-amber-50/90 text-amber-600 flex items-center justify-center"><Icon className="w-5 h-5" /></span>
               <p className="mt-2 text-xl font-black text-leaf-950 leading-tight">{v}</p>
               <p className="text-[11px] font-bold text-slate-400">{l}</p>
             </div>
@@ -160,13 +160,13 @@ export const AdminPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
                       ${s.amountUSD}{t('admin.mo')} · {s.paymentMethod || '—'}{s.reference ? ` · ref: ${s.reference}` : ''} · {prettyDate(String(s.createdAt).slice(0, 10), locale)}
                     </p>
                   </div>
-                  <span className={`text-[10px] font-extrabold uppercase tracking-wide px-2 py-1 rounded-full shrink-0 ${s.status === 'active' ? 'bg-leaf-50 text-leaf-700 border border-leaf-200' : s.status === 'rejected' ? 'bg-red-50 text-red-600 border border-red-100' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
+                  <span className={`text-[10px] font-extrabold uppercase tracking-wide px-2 py-1 rounded-full shrink-0 ${s.status === 'active' ? 'bg-leaf-50/90 text-leaf-700 border border-leaf-200' : s.status === 'rejected' ? 'bg-red-50/90 text-red-600 border border-red-100' : 'bg-amber-50/90 text-amber-700 border border-amber-200'}`}>
                     {t('admin.status' + String(s.status || '').charAt(0).toUpperCase() + String(s.status || '').slice(1))}
                   </span>
                   {s.status === 'pending' && (
                     <>
                       <button onClick={() => void patchSubscription(s.id, 'active')} className="shrink-0 inline-flex items-center gap-1 text-xs font-extrabold bg-leaf-600 hover:bg-leaf-500 text-white px-3 py-2 rounded-lg transition"><Check className="w-3.5 h-3.5" /> {t('admin.confirm')}</button>
-                      <button onClick={() => void patchSubscription(s.id, 'rejected')} className="shrink-0 inline-flex items-center gap-1 text-xs font-extrabold border border-red-200 text-red-600 px-3 py-2 rounded-lg hover:bg-red-50 transition"><X className="w-3.5 h-3.5" /> {t('admin.reject')}</button>
+                      <button onClick={() => void patchSubscription(s.id, 'rejected')} className="shrink-0 inline-flex items-center gap-1 text-xs font-extrabold border border-red-200 text-red-600 px-3 py-2 rounded-lg hover:bg-red-50/90 transition"><X className="w-3.5 h-3.5" /> {t('admin.reject')}</button>
                     </>
                   )}
                 </li>
@@ -226,7 +226,7 @@ export const AdminPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
                 <td className="py-3 pr-3">
                   <button
                     onClick={() => void patchUser(u.id, { isActive: u.isActive === false ? true : false }, u.isActive === false ? t('admin.reenabled') : t('admin.disabledToast'))}
-                    className={`text-[11px] font-extrabold px-2.5 py-1.5 rounded-full border transition ${u.isActive === false ? 'bg-red-50 text-red-600 border-red-100' : 'bg-leaf-50 text-leaf-700 border-leaf-200'}`}
+                    className={`text-[11px] font-extrabold px-2.5 py-1.5 rounded-full border transition ${u.isActive === false ? 'bg-red-50/90 text-red-600 border-red-100' : 'bg-leaf-50/90 text-leaf-700 border-leaf-200'}`}
                   >
                     {u.isActive === false ? t('admin.disabled') : t('admin.enabled')}
                   </button>
@@ -510,7 +510,7 @@ const MarketAdmin: React.FC = () => {
                   ))}
                 </select>
               </label>
-              <button onClick={() => void toggleStore(st)} className={`text-[11px] font-extrabold px-2.5 py-1.5 rounded-full border transition ${st.isOpen === false ? 'bg-red-50 text-red-600 border-red-200' : 'bg-leaf-50 text-leaf-700 border-leaf-200'}`}>
+              <button onClick={() => void toggleStore(st)} className={`text-[11px] font-extrabold px-2.5 py-1.5 rounded-full border transition ${st.isOpen === false ? 'bg-red-50/90 text-red-600 border-red-200' : 'bg-leaf-50/90 text-leaf-700 border-leaf-200'}`}>
                 {st.isOpen === false ? t('admin.mClosed') : t('admin.mOpen')}
               </button>
               <button onClick={() => void removeStore(st.id)} className="text-slate-300 hover:text-red-500 transition" title={t('common.delete')}>
@@ -588,7 +588,7 @@ const MarketAdmin: React.FC = () => {
                 <span className="font-bold text-leaf-950">{c.name}</span>
                 <span className="block text-xs text-slate-400">{c.phone} · {c.vehicle} · {c.city}, {c.province}</span>
               </div>
-              <button onClick={() => void toggleCourier(c)} className={`text-[11px] font-extrabold px-2.5 py-1.5 rounded-full border transition ${c.available ? 'bg-leaf-50 text-leaf-700 border-leaf-200' : 'bg-slate-50 text-slate-500 border-slate-200'}`}>
+              <button onClick={() => void toggleCourier(c)} className={`text-[11px] font-extrabold px-2.5 py-1.5 rounded-full border transition ${c.available ? 'bg-leaf-50/90 text-leaf-700 border-leaf-200' : 'bg-slate-50 text-slate-500 border-slate-200'}`}>
                 {c.available ? t('admin.mOpen') : t('admin.mClosed')}
               </button>
               <button onClick={() => void removeCourier(c.id)} className="text-slate-300 hover:text-red-500 transition" title={t('common.delete')}>
@@ -740,7 +740,7 @@ const MonitoringDashboard: React.FC = () => {
           ) : (
             <ul className="mt-3 flex flex-wrap gap-2">
               {liveCouriers.map((c: any) => (
-                <li key={c.id} className="inline-flex items-center gap-1.5 rounded-full bg-leaf-50 border border-leaf-200 px-3 py-1 text-xs font-bold text-leaf-900">
+                <li key={c.id} className="inline-flex items-center gap-1.5 rounded-full bg-leaf-50/90 border border-leaf-200 px-3 py-1 text-xs font-bold text-leaf-900">
                   🛵 {c.name} · {c.vehicle}{c.order ? ` · ${c.order.code}` : ''}
                   <span className="text-slate-400 font-semibold">{c.updatedAt ? String(c.updatedAt).slice(11, 19) : ''}</span>
                 </li>
@@ -847,7 +847,7 @@ const MonitoringDashboard: React.FC = () => {
                     <span className="font-bold text-leaf-950 truncate block">{u.name}</span>
                     <span className="text-xs text-slate-400 truncate block">{u.email}</span>
                   </div>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-leaf-50 border border-leaf-200 text-leaf-800 shrink-0">
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-leaf-50/90 border border-leaf-200 text-leaf-800 shrink-0">
                     {u.role === 'admin' ? t('admin.roleAdmin') : u.role === 'owner' ? t('admin.roleOwner') : u.role === 'guest' ? t('admin.roleGuest') : t('admin.roleUser')}
                     {u.plan === 'plus' ? ' · Plus' : ''}
                   </span>
@@ -964,7 +964,7 @@ const FinancePanel: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             {[7, 30, 90].map(d => (
               <button key={d} onClick={() => setDays(d)}
-                className={`text-xs font-extrabold px-3 py-1.5 rounded-full transition ${days === d ? 'bg-leaf-600 text-white' : 'bg-leaf-50 text-leaf-800 hover:bg-leaf-100'}`}>
+                className={`text-xs font-extrabold px-3 py-1.5 rounded-full transition ${days === d ? 'bg-leaf-600 text-white' : 'bg-leaf-50/90 text-leaf-800 hover:bg-leaf-100'}`}>
                 {t('fin.days', { n: d })}
               </button>
             ))}
@@ -983,7 +983,7 @@ const FinancePanel: React.FC = () => {
           <>
             <div className="mt-4 grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
               {kpis.map(c => (
-                <div key={c.label} className="rounded-2xl bg-leaf-50 border border-leaf-100 p-3.5">
+                <div key={c.label} className="rounded-2xl bg-leaf-50/90 border border-leaf-100 p-3.5">
                   <div className="flex items-center gap-1.5 text-leaf-700">{c.icon}<span className="text-[11px] font-extrabold uppercase tracking-wide">{c.label}</span></div>
                   <div className="mt-1 text-lg font-black text-leaf-950">{c.value}</div>
                   <div className="text-[11px] text-slate-500">{c.sub}</div>
@@ -1009,7 +1009,7 @@ const FinancePanel: React.FC = () => {
                           <span className="font-bold text-leaf-950 truncate">{x.method}</span>
                           <span className="font-black text-leaf-950 shrink-0">{usdFmt(x.revenue)}</span>
                         </div>
-                        <div className="mt-1 h-1.5 rounded-full bg-leaf-50 overflow-hidden">
+                        <div className="mt-1 h-1.5 rounded-full bg-leaf-50/90 overflow-hidden">
                           <div className="h-full bg-leaf-600" style={{ width: `${Math.round(((Number(x.revenue) || 0) / payTotal) * 100)}%` }} />
                         </div>
                         <p className="text-[11px] text-slate-400">{fmt(Number(x.orders) || 0)} {t('fin.ordersWord')}</p>
@@ -1089,7 +1089,7 @@ const FinancePanel: React.FC = () => {
                   {alerts.pendingOld.length === 0 ? <p className="mt-2 text-sm text-slate-400">{t('fin.nonePending')}</p> : (
                     <ul className="mt-2 space-y-2">
                       {alerts.pendingOld.map((o: any) => (
-                        <li key={o.code} className="text-sm rounded-xl bg-amber-50 border border-amber-100 px-3 py-2">
+                        <li key={o.code} className="text-sm rounded-xl bg-amber-50/90 border border-amber-100 px-3 py-2">
                           <span className="font-black text-leaf-950">{o.kind === 'parcel' ? '📦 ' : ''}{o.code}</span>{' '}
                           <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${statusChipClass(o.status)}`}>{t(`market.status.${o.status}`)}</span>
                           <span className="block text-xs text-slate-500">
@@ -1105,7 +1105,7 @@ const FinancePanel: React.FC = () => {
                   {alerts.stuck.length === 0 ? <p className="mt-2 text-sm text-slate-400">{t('fin.noneStuck')}</p> : (
                     <ul className="mt-2 space-y-2">
                       {alerts.stuck.map((o: any) => (
-                        <li key={o.code} className="text-sm rounded-xl bg-amber-50 border border-amber-100 px-3 py-2">
+                        <li key={o.code} className="text-sm rounded-xl bg-amber-50/90 border border-amber-100 px-3 py-2">
                           <span className="font-black text-leaf-950">{o.kind === 'parcel' ? '📦 ' : ''}{o.code}</span>{' '}
                           <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${statusChipClass(o.status)}`}>{t(`market.status.${o.status}`)}</span>
                           <span className="block text-xs text-slate-500">
@@ -1121,7 +1121,7 @@ const FinancePanel: React.FC = () => {
                   {lowStock.items.length === 0 ? <p className="mt-2 text-sm text-slate-400">{t('fin.noneLowStock')}</p> : (
                     <ul className="mt-2 space-y-2">
                       {lowStock.items.slice(0, 8).map((pr: any) => (
-                        <li key={pr.productId} className="text-sm rounded-xl bg-red-50 border border-red-100 px-3 py-2 flex items-center justify-between gap-2">
+                        <li key={pr.productId} className="text-sm rounded-xl bg-red-50/90 border border-red-100 px-3 py-2 flex items-center justify-between gap-2">
                           <span className="min-w-0">
                             <span className="font-bold text-leaf-950 truncate block">{pr.name}</span>
                             <span className="text-xs text-slate-500 truncate block">{pr.storeName} · {pr.city}</span>

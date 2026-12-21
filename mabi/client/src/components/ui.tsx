@@ -43,12 +43,12 @@ export const Modal: React.FC<{
     <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="absolute inset-0 bg-leaf-950/50 backdrop-blur-[2px]" onClick={onClose} />
       <div className={`animate-pop relative bg-white w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl shadow-2xl`}>
-        <div className="sticky top-0 bg-white backdrop-blur px-5 sm:px-6 pt-5 pb-3 flex items-start justify-between gap-3 border-b border-leaf-100 z-10">
+        <div className="sticky top-0 bg-white/95 backdrop-blur px-5 sm:px-6 pt-5 pb-3 flex items-start justify-between gap-3 border-b border-leaf-100 z-10">
           <div>
             <h3 className="text-lg font-extrabold text-leaf-950 leading-tight">{title}</h3>
             {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
           </div>
-          <button onClick={onClose} aria-label="Close" className="p-2 -mr-2 rounded-full hover:bg-leaf-50 text-slate-500 hover:text-leaf-800 transition">
+          <button onClick={onClose} aria-label="Close" className="p-2 -mr-2 rounded-full hover:bg-leaf-50/90 text-slate-500 hover:text-leaf-800 transition">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -66,7 +66,7 @@ export const OrganicBadge: React.FC<{ className?: string }> = ({ className = '' 
 );
 
 export const VerifiedBadge: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full ${className}`}>
+  <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide bg-emerald-50/90 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full ${className}`}>
     <ShieldCheck className="w-3 h-3" /> Verified
   </span>
 );
@@ -87,14 +87,14 @@ export function CategoryIcon({ category, className = 'w-6 h-6' }: { category: st
 const CATEGORY_TINTS: Record<string, string> = {
   Vegetables: 'bg-green-50 text-green-700',
   Fruits: 'bg-rose-50 text-rose-600',
-  'Grains & Cereals': 'bg-amber-50 text-amber-600',
-  'Legumes & Nuts': 'bg-orange-50 text-orange-600',
-  'Dairy & Eggs': 'bg-sky-50 text-sky-600',
-  Proteins: 'bg-red-50 text-red-500',
+  'Grains & Cereals': 'bg-amber-50/90 text-amber-600',
+  'Legumes & Nuts': 'bg-orange-50/90 text-orange-600',
+  'Dairy & Eggs': 'bg-sky-50/90 text-sky-600',
+  Proteins: 'bg-red-50/90 text-red-500',
   'Healthy Fats': 'bg-yellow-50 text-yellow-600',
   Drinks: 'bg-teal-50 text-teal-600'
 };
-export const categoryTint = (c: string) => CATEGORY_TINTS[c] || 'bg-leaf-50 text-leaf-700';
+export const categoryTint = (c: string) => CATEGORY_TINTS[c] || 'bg-leaf-50/90 text-leaf-700';
 
 // ---- Food card -------------------------------------------------------------
 export const FoodCard: React.FC<{
@@ -207,7 +207,7 @@ export const EmptyState: React.FC<{ icon?: React.ReactNode; title: string; text?
   icon, title, text, children
 }) => (
   <div className="bg-white border border-dashed border-leaf-200 rounded-3xl px-6 py-10 text-center">
-    <div className="mx-auto w-14 h-14 rounded-2xl bg-leaf-50 text-leaf-600 flex items-center justify-center">
+    <div className="mx-auto w-14 h-14 rounded-2xl bg-leaf-50/90 text-leaf-600 flex items-center justify-center">
       {icon || <Leaf className="w-7 h-7" />}
     </div>
     <h3 className="mt-4 font-extrabold text-leaf-950">{title}</h3>
@@ -219,7 +219,7 @@ export const EmptyState: React.FC<{ icon?: React.ReactNode; title: string; text?
 export const MacroStat: React.FC<{ label: string; value: number; target: number; unit?: string; colorClass: string }> = ({
   label, value, target, unit = 'g', colorClass
 }) => (
-  <div className="bg-leaf-50 rounded-2xl p-3">
+  <div className="bg-leaf-50/90 rounded-2xl p-3">
     <div className="flex items-baseline justify-between">
       <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{label}</span>
       <span className="text-sm font-extrabold text-leaf-950">{fmt(value, 1)}<span className="text-[10px] text-slate-400 font-semibold"> / {fmt(target)}{unit}</span></span>
@@ -230,5 +230,5 @@ export const MacroStat: React.FC<{ label: string; value: number; target: number;
 
 export const fieldCls = 'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-leaf-500/40 focus:border-leaf-500 transition';
 export const labelCls = 'block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1.5';
-export const primaryBtn = 'inline-flex items-center justify-center gap-2 rounded-xl bg-leaf-600 hover:bg-leaf-500 active:scale-[0.98] text-white text-sm font-bold px-4 py-2.5 transition shadow-sm disabled:bg-slate-300 disabled:text-slate-600 disabled:border-slate-300 disabled:shadow-none disabled:cursor-not-allowed disabled:pointer-events-none';
-export const ghostBtn = 'inline-flex items-center justify-center gap-2 rounded-xl border border-leaf-200 hover:border-leaf-400 hover:bg-leaf-50 text-leaf-800 text-sm font-bold px-4 py-2.5 transition disabled:bg-slate-100 disabled:text-slate-500 disabled:border-slate-200 disabled:cursor-not-allowed';
+export const primaryBtn = 'inline-flex items-center justify-center gap-2 rounded-xl bg-leaf-600 hover:bg-leaf-500 active:scale-[0.98] text-white text-sm font-bold px-4 py-2.5 transition shadow-sm disabled:bg-slate-300 disabled:text-slate-600 disabled:border-slate-300 disabled:shadow-none disabled:opacity-90 disabled:cursor-not-allowed disabled:pointer-events-none';
+export const ghostBtn = 'inline-flex items-center justify-center gap-2 rounded-xl border border-leaf-200 hover:border-leaf-400 hover:bg-leaf-50/90 text-leaf-800 text-sm font-bold px-4 py-2.5 transition disabled:bg-slate-100 disabled:text-slate-500 disabled:border-slate-200 disabled:opacity-90 disabled:cursor-not-allowed';

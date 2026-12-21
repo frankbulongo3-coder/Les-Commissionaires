@@ -110,7 +110,7 @@ export const TrackParcelPage: React.FC<{ code?: string; phone?: string; onNaviga
       </form>
 
       {error && (
-        <p className="mt-3 rounded-2xl bg-red-50 border border-red-100 px-4 py-3 text-sm font-semibold text-red-700">{error}</p>
+        <p className="mt-3 rounded-2xl bg-red-50/90 border border-red-100 px-4 py-3 text-sm font-semibold text-red-700">{error}</p>
       )}
 
       {!searched && !data && <p className="mt-6 text-center text-slate-400 text-sm">{t('pkg.trackHint')}</p>}
@@ -125,7 +125,7 @@ export const TrackParcelPage: React.FC<{ code?: string; phone?: string; onNaviga
 
           {/* Stepper (visual verification progress) */}
           {d.status === 'cancelled' ? (
-            <p className="flex items-center gap-2 rounded-2xl bg-red-50 border border-red-100 px-4 py-3 font-bold text-red-700 text-sm">
+            <p className="flex items-center gap-2 rounded-2xl bg-red-50/90 border border-red-100 px-4 py-3 font-bold text-red-700 text-sm">
               <XCircle className="w-5 h-5" /> {statusLabel('cancelled')}
             </p>
           ) : (
@@ -175,7 +175,7 @@ export const TrackParcelPage: React.FC<{ code?: string; phone?: string; onNaviga
             <div className="grid grid-cols-2 gap-2">
               {d.pickupCode && (
                 <div className={`rounded-2xl border-2 px-3 py-2 text-center ${
-                  nextIsPickup ? 'border-emerald-500 bg-emerald-50' : 'border-emerald-200 bg-emerald-50'
+                  nextIsPickup ? 'border-emerald-500 bg-emerald-50/90' : 'border-emerald-200 bg-emerald-50/90'
                 }`}>
                   <p className="text-[10px] font-extrabold uppercase text-emerald-700">📦 {t('pkg.pickupCode')}</p>
                   <p className="text-2xl font-black tracking-[0.25em] text-emerald-900">
@@ -185,7 +185,7 @@ export const TrackParcelPage: React.FC<{ code?: string; phone?: string; onNaviga
               )}
               {d.dropoffCode && (
                 <div className={`rounded-2xl border-2 px-3 py-2 text-center ${
-                  !nextIsPickup && d.status !== 'delivered' ? 'border-red-500 bg-red-50' : 'border-red-200 bg-red-50'
+                  !nextIsPickup && d.status !== 'delivered' ? 'border-red-500 bg-red-50/90' : 'border-red-200 bg-red-50/90'
                 }`}>
                   <p className="text-[10px] font-extrabold uppercase text-red-700">🎯 {t('pkg.dropoffCode')}</p>
                   <p className="text-2xl font-black tracking-[0.25em] text-red-900">

@@ -100,7 +100,7 @@ export const FoodsPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
       {/* Barcode lookup */}
       <div className="mt-6 bg-leaf-950 text-white rounded-3xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center gap-4">
         <div className="flex items-center gap-3 shrink-0">
-          <span className="w-11 h-11 rounded-2xl bg-leaf-800 flex items-center justify-center"><Barcode className="w-6 h-6 text-lime-300" /></span>
+          <span className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center"><Barcode className="w-6 h-6 text-lime-300" /></span>
           <div>
             <h2 className="font-extrabold leading-tight">{t('foods.barcodeT')}</h2>
             <p className="text-xs text-leaf-100/70">{t('foods.barcodeX')}</p>
@@ -113,9 +113,9 @@ export const FoodsPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
             onKeyDown={e => { if (e.key === 'Enter') void lookupBarcode(); }}
             placeholder={t('foods.barcodePh')}
             inputMode="numeric"
-            className="flex-1 rounded-xl bg-leaf-800 border border-leaf-600 px-3.5 py-2.5 text-sm font-mono placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-lime-400/60"
+            className="flex-1 rounded-xl bg-white/15 border border-white/25 px-3.5 py-2.5 text-sm font-mono placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-lime-400/60"
           />
-          <button onClick={() => void lookupBarcode()} disabled={barcodeBusy} className="bg-lime-400 hover:bg-lime-300 text-leaf-950 font-extrabold text-sm px-4 py-2.5 rounded-xl transition disabled:bg-slate-300 disabled:text-slate-600 disabled:border-slate-300 disabled:cursor-not-allowed">
+          <button onClick={() => void lookupBarcode()} disabled={barcodeBusy} className="bg-lime-400 hover:bg-lime-300 text-leaf-950 font-extrabold text-sm px-4 py-2.5 rounded-xl transition disabled:bg-slate-300 disabled:text-slate-600 disabled:border-slate-300 disabled:opacity-90 disabled:cursor-not-allowed">
             {barcodeBusy ? t('foods.looking') : t('foods.lookup')}
           </button>
         </div>
@@ -183,7 +183,7 @@ export const FoodsPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
       </div>
 
       {province !== 'All' && (
-        <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-extrabold text-leaf-800 bg-leaf-50 border border-leaf-200 rounded-full px-3.5 py-2">
+        <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-extrabold text-leaf-800 bg-leaf-50/90 border border-leaf-200 rounded-full px-3.5 py-2">
           <MapPin className="w-3.5 h-3.5 text-leaf-600" /> {t('foods.localPicks', { province })} — {t('foods.provinceHint')}
         </p>
       )}

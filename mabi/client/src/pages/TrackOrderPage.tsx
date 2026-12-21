@@ -15,10 +15,10 @@ const STATUS_FLOW = ['pending', 'confirmed', 'preparing', 'picked_up', 'on_the_w
 export const statusChipClass = (status: string): string => {
   switch (status) {
     case 'delivered': return 'bg-leaf-100 text-leaf-800 border-leaf-300';
-    case 'cancelled': return 'bg-red-50 text-red-600 border-red-200';
+    case 'cancelled': return 'bg-red-50/90 text-red-600 border-red-200';
     case 'on_the_way':
-    case 'picked_up': return 'bg-amber-50 text-amber-700 border-amber-300';
-    case 'preparing': return 'bg-sky-50 text-sky-700 border-sky-200';
+    case 'picked_up': return 'bg-amber-50/90 text-amber-700 border-amber-300';
+    case 'preparing': return 'bg-sky-50/90 text-sky-700 border-sky-200';
     default: return 'bg-slate-50 text-slate-600 border-slate-200';
   }
 };
@@ -176,7 +176,7 @@ export const TrackOrderPage: React.FC<{ code?: string; phone?: string; onNavigat
               </div>
 
               {order.courier ? (
-                <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl bg-leaf-50 border border-leaf-100 px-4 py-3 text-sm">
+                <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl bg-leaf-50/90 border border-leaf-100 px-4 py-3 text-sm">
                   <span className="inline-flex items-center gap-2 font-bold text-leaf-950"><Bike className="w-5 h-5 text-leaf-700" /> {order.courier.name} · {order.courier.vehicle}</span>
                   {order.distanceKm != null && <span className="text-slate-600">📍 {t('track.distanceKm', { n: Number(order.distanceKm).toFixed(1) })}</span>}
                   {order.etaMinutes != null && <span className="text-slate-600">⏱ {t('track.etaMin', { n: order.etaMinutes })}</span>}
@@ -184,7 +184,7 @@ export const TrackOrderPage: React.FC<{ code?: string; phone?: string; onNavigat
                 </div>
               ) : (
                 ['pending', 'confirmed', 'preparing'].includes(order.status) && (
-                  <p className="mt-4 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-semibold text-amber-700">{t('track.waitingCourier')}</p>
+                  <p className="mt-4 rounded-2xl bg-amber-50/90 border border-amber-200 px-4 py-3 text-sm font-semibold text-amber-700">{t('track.waitingCourier')}</p>
                 )
               )}
             </div>
@@ -222,9 +222,9 @@ export const TrackOrderPage: React.FC<{ code?: string; phone?: string; onNavigat
           {/* Summary column */}
           <aside className="space-y-5 lg:sticky lg:top-24">
             <div className="bg-white border border-leaf-100 rounded-3xl shadow-sm overflow-hidden">
-              <div className="px-5 py-4 bg-leaf-50 border-b border-leaf-100 font-black text-leaf-950 flex items-center justify-between">
+              <div className="px-5 py-4 bg-leaf-50/90 border-b border-leaf-100 font-black text-leaf-950 flex items-center justify-between">
                 {t('track.summary')}
-                <span className={`text-xs font-black px-2.5 py-1 rounded-full border ${order.paymentStatus === 'paid' ? 'bg-leaf-100 text-leaf-800 border-leaf-300' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+                <span className={`text-xs font-black px-2.5 py-1 rounded-full border ${order.paymentStatus === 'paid' ? 'bg-leaf-100 text-leaf-800 border-leaf-300' : 'bg-amber-50/90 text-amber-700 border-amber-200'}`}>
                   {order.paymentStatus === 'paid' ? t('track.paid') : t('track.unpaid')}
                 </span>
               </div>

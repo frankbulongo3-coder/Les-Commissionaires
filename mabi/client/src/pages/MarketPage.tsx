@@ -110,11 +110,11 @@ export const MarketPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate })
           <option value="">{t('market.allProvinces')}</option>
           {provinces.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <select value={cityName} onChange={e => setCityName(e.target.value)} disabled={!provinceId} className={`${selectCls} md:w-48 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed`}>
+        <select value={cityName} onChange={e => setCityName(e.target.value)} disabled={!provinceId} className={`${selectCls} md:w-48 disabled:bg-slate-100 disabled:text-slate-500 disabled:opacity-90 disabled:cursor-not-allowed`}>
           <option value="">{t('market.allCities')}</option>
           {cities.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
         </select>
-        <div className="flex bg-leaf-50 border border-leaf-200 rounded-xl p-1 self-start">
+        <div className="flex bg-leaf-50/90 border border-leaf-200 rounded-xl p-1 self-start">
           <button onClick={() => setView('list')} className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-bold ${view === 'list' ? 'bg-leaf-600 text-white shadow' : 'text-leaf-800'}`}>
             <List className="w-4 h-4" /> {t('market.listView')}
           </button>
@@ -134,7 +134,7 @@ export const MarketPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate })
               <button
                 key={s2.id}
                 onClick={() => onNavigate('store_detail', s2.id)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-leaf-200 text-sm font-semibold text-leaf-900 hover:bg-leaf-50 transition"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-leaf-200 text-sm font-semibold text-leaf-900 hover:bg-leaf-50/90 transition"
               >
                 🏪 {s2.name} <span className="text-slate-400">· {s2.city}</span>
               </button>

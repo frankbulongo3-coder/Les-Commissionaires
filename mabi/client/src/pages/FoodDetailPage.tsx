@@ -131,15 +131,15 @@ export const FoodDetailPage: React.FC<{ foodId: string; onNavigate: NavigateFn }
                 <div className="flex flex-wrap items-center gap-1.5 mt-3">
                   {food.verified
                     ? <VerifiedBadge />
-                    : <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full">{t('food.customAwaiting')}</span>}
+                    : <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide bg-amber-50/90 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full">{t('food.customAwaiting')}</span>}
                   {food.isOrganic && <OrganicBadge />}
                   {(food.tags || []).map(t => (
-                    <span key={t} className="text-[10px] font-bold uppercase tracking-wide bg-leaf-50 text-leaf-700 px-2 py-0.5 rounded-full">{t}</span>
+                    <span key={t} className="text-[10px] font-bold uppercase tracking-wide bg-leaf-50/90 text-leaf-700 px-2 py-0.5 rounded-full">{t}</span>
                   ))}
                 </div>
                 {food.description && <p className="mt-3 text-sm text-slate-600 leading-relaxed">{food.description}</p>}
                 {food.regions && food.regions.length > 0 ? (
-                  <div className="mt-3 flex items-start gap-2 text-xs font-semibold text-leaf-800 bg-leaf-50 border border-leaf-200 rounded-xl px-3 py-2.5">
+                  <div className="mt-3 flex items-start gap-2 text-xs font-semibold text-leaf-800 bg-leaf-50/90 border border-leaf-200 rounded-xl px-3 py-2.5">
                     <MapPin className="w-4 h-4 shrink-0 text-leaf-600 mt-px" />
                     <span>{t('food.availableIn', { list: food.regions.join(', ') })}</span>
                   </div>
@@ -150,7 +150,7 @@ export const FoodDetailPage: React.FC<{ foodId: string; onNavigate: NavigateFn }
                   </div>
                 )}
                 {food.barcode && (
-                  <div className="mt-4 inline-flex items-center gap-2 bg-leaf-50 border border-leaf-100 rounded-xl px-3 py-2">
+                  <div className="mt-4 inline-flex items-center gap-2 bg-leaf-50/90 border border-leaf-100 rounded-xl px-3 py-2">
                     <Barcode className="w-5 h-5 text-leaf-700" />
                     <span className="font-mono text-sm font-bold text-leaf-900">{food.barcode}</span>
                     <button
@@ -171,10 +171,10 @@ export const FoodDetailPage: React.FC<{ foodId: string; onNavigate: NavigateFn }
             {canEdit && (
               <div className="mt-5 pt-4 border-t border-leaf-50 flex flex-wrap gap-2">
                 <button onClick={() => setEditOpen(true)} className={ghostBtn}><Pencil className="w-4 h-4" /> {t('food.edit')}</button>
-                <button onClick={deleteFood} className="inline-flex items-center gap-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-sm font-bold px-4 py-2.5 transition">
+                <button onClick={deleteFood} className="inline-flex items-center gap-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50/90 text-sm font-bold px-4 py-2.5 transition">
                   <Trash2 className="w-4 h-4" /> {t('food.delete')}
                 </button>
-                {isAdmin && !food.verified && <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2"><ShieldCheck className="w-4 h-4" /> {t('food.adminVerifyHint')}</span>}
+                {isAdmin && !food.verified && <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 bg-amber-50/90 border border-amber-100 rounded-xl px-3 py-2"><ShieldCheck className="w-4 h-4" /> {t('food.adminVerifyHint')}</span>}
               </div>
             )}
           </div>
@@ -183,7 +183,7 @@ export const FoodDetailPage: React.FC<{ foodId: string; onNavigate: NavigateFn }
           <div className="mt-5 bg-white border border-leaf-100 rounded-[28px] p-6 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-extrabold text-leaf-950 text-lg">{t('food.nutritionFacts')}</h2>
-              <div className="flex bg-leaf-50 rounded-xl p-0.5 border border-leaf-100">
+              <div className="flex bg-leaf-50/90 rounded-xl p-0.5 border border-leaf-100">
                 <button onClick={() => setBasis('serving')} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${basis === 'serving' ? 'bg-leaf-600 text-white' : 'text-slate-500'}`}>{t('food.perServing', { g: servingGrams })}</button>
                 <button onClick={() => setBasis('100g')} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${basis === '100g' ? 'bg-leaf-600 text-white' : 'text-slate-500'}`}>{t('food.per100gT')}</button>
               </div>
@@ -238,17 +238,17 @@ export const FoodDetailPage: React.FC<{ foodId: string; onNavigate: NavigateFn }
           <div className="mt-5">
             <label className="block text-[11px] font-bold uppercase tracking-wide text-leaf-100/60 mb-1.5">{t('food.amountG')}</label>
             <div className="flex items-center gap-2">
-              <button onClick={() => setGrams(g => Math.max(1, g - 10))} className="w-10 h-11 rounded-xl bg-leaf-800 border border-leaf-600 flex items-center justify-center hover:bg-leaf-700 active:scale-90 transition" aria-label="Less"><Minus className="w-4 h-4" /></button>
+              <button onClick={() => setGrams(g => Math.max(1, g - 10))} className="w-10 h-11 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center hover:bg-white/25 active:scale-90 transition" aria-label="Less"><Minus className="w-4 h-4" /></button>
               <input
                 type="number" min="1" value={grams}
                 onChange={e => setGrams(Math.max(0, Number(e.target.value) || 0))}
-                className="flex-1 min-w-0 rounded-xl bg-leaf-800 border border-leaf-600 px-3 py-2.5 text-center font-extrabold focus:outline-none focus:ring-2 focus:ring-lime-400/60"
+                className="flex-1 min-w-0 rounded-xl bg-white/15 border border-white/25 px-3 py-2.5 text-center font-extrabold focus:outline-none focus:ring-2 focus:ring-lime-400/60"
               />
-              <button onClick={() => setGrams(g => g + 10)} className="w-10 h-11 rounded-xl bg-leaf-800 border border-leaf-600 flex items-center justify-center hover:bg-leaf-700 active:scale-90 transition" aria-label="More"><Plus className="w-4 h-4" /></button>
+              <button onClick={() => setGrams(g => g + 10)} className="w-10 h-11 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center hover:bg-white/25 active:scale-90 transition" aria-label="More"><Plus className="w-4 h-4" /></button>
             </div>
             <div className="flex flex-wrap gap-1.5 mt-2.5">
               {([[t('food.halfServing'), servingGrams / 2], [t('food.oneServing', { serving: food.servingName }), servingGrams], [`100 g`, 100], [`150 g`, 150], [`200 g`, 200]] as [string, number][]).map(([label, v]) => (
-                <button key={label} onClick={() => setGrams(Math.round(v))} className={`px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition ${grams === Math.round(v) ? 'bg-lime-400 text-leaf-950 border-lime-400' : 'border-leaf-600 bg-leaf-800 text-white hover:border-white'}`}>
+                <button key={label} onClick={() => setGrams(Math.round(v))} className={`px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition ${grams === Math.round(v) ? 'bg-lime-400 text-leaf-950 border-lime-400' : 'border-white/25 bg-white/15 text-white hover:border-white/60'}`}>
                   {label}
                 </button>
               ))}
@@ -259,7 +259,7 @@ export const FoodDetailPage: React.FC<{ foodId: string; onNavigate: NavigateFn }
             <label className="block text-[11px] font-bold uppercase tracking-wide text-leaf-100/60 mb-1.5">{t('food.meal')}</label>
             <div className="grid grid-cols-4 gap-1.5">
               {Object.entries(MEAL_LABELS).map(([k]) => (
-                <button key={k} onClick={() => setMeal(k)} className={`px-1 py-2 rounded-xl text-[11px] font-bold border transition ${meal === k ? 'bg-lime-400 text-leaf-950 border-lime-400' : 'border-leaf-600 bg-leaf-800 text-white hover:border-white'}`}>
+                <button key={k} onClick={() => setMeal(k)} className={`px-1 py-2 rounded-xl text-[11px] font-bold border transition ${meal === k ? 'bg-lime-400 text-leaf-950 border-lime-400' : 'border-white/25 bg-white/15 text-white hover:border-white/60'}`}>
                   {mealLabel(k, lang)}
                 </button>
               ))}
@@ -268,14 +268,14 @@ export const FoodDetailPage: React.FC<{ foodId: string; onNavigate: NavigateFn }
 
           <div className="grid grid-cols-4 gap-2 mt-5 text-center">
             {([['food.calories', preview.calories, 'kcal', 0], ['food.protein', preview.protein, 'g', 1], ['food.carbs', preview.carbs, 'g', 1], ['food.fat', preview.fat, 'g', 1]] as const).map(([labelKey, v, unit, dec]) => (
-              <div key={labelKey} className="bg-leaf-800 rounded-2xl py-3 px-1">
+              <div key={labelKey} className="bg-white/15 rounded-2xl py-3 px-1">
                 <p className="text-base font-extrabold leading-none">{fmt(v, dec)}</p>
                 <p className="text-[10px] font-bold text-white/60 mt-1">{t(labelKey)} · {unit}</p>
               </div>
             ))}
           </div>
 
-          <button onClick={() => void addDirect()} disabled={adding || !grams} className="mt-5 w-full bg-lime-400 hover:bg-lime-300 text-leaf-950 font-extrabold py-3.5 rounded-2xl transition disabled:bg-slate-300 disabled:text-slate-600 disabled:border-slate-300 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+          <button onClick={() => void addDirect()} disabled={adding || !grams} className="mt-5 w-full bg-lime-400 hover:bg-lime-300 text-leaf-950 font-extrabold py-3.5 rounded-2xl transition disabled:bg-slate-300 disabled:text-slate-600 disabled:border-slate-300 disabled:opacity-90 disabled:cursor-not-allowed flex items-center justify-center gap-2">
             {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-5 h-5" />}
             {t('food.addTo', { meal: mealLabel(meal, lang) })}
           </button>
@@ -285,7 +285,7 @@ export const FoodDetailPage: React.FC<{ foodId: string; onNavigate: NavigateFn }
             </p>
           )}
           {food.isOrganic && (
-            <p className="mt-4 flex items-center gap-2 text-xs font-semibold text-lime-200 bg-leaf-800 border border-leaf-600 rounded-xl px-3 py-2.5">
+            <p className="mt-4 flex items-center gap-2 text-xs font-semibold text-lime-200 bg-white/15 border border-white/25 rounded-xl px-3 py-2.5">
               <Leaf className="w-4 h-4 shrink-0" /> {t('food.organicNote')}
             </p>
           )}

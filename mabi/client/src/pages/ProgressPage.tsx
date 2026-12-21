@@ -173,9 +173,9 @@ export const ProgressPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate 
           {/* Stat cards */}
           <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3">
             {[
-              { icon: Flame, label: t('progress.streak'), value: `${streak}`, sub: streak === 1 ? t('progress.streakSub1') : t('progress.streakSub'), tint: 'bg-orange-50 text-orange-600' },
-              { icon: CalendarCheck2, label: t('progress.lastDays', { n: days }), value: `${loggedDays}`, sub: onTargetDays === 1 ? t('progress.onTarget1') : t('progress.onTargetMany', { n: onTargetDays }), tint: 'bg-leaf-50 text-leaf-600' },
-              { icon: Target, label: t('progress.avgCalories'), value: fmt(avgCalories), sub: t('progress.targetOf', { n: fmt(targets.calories) }), tint: 'bg-sky-50 text-sky-600' },
+              { icon: Flame, label: t('progress.streak'), value: `${streak}`, sub: streak === 1 ? t('progress.streakSub1') : t('progress.streakSub'), tint: 'bg-orange-50/90 text-orange-600' },
+              { icon: CalendarCheck2, label: t('progress.lastDays', { n: days }), value: `${loggedDays}`, sub: onTargetDays === 1 ? t('progress.onTarget1') : t('progress.onTargetMany', { n: onTargetDays }), tint: 'bg-leaf-50/90 text-leaf-600' },
+              { icon: Target, label: t('progress.avgCalories'), value: fmt(avgCalories), sub: t('progress.targetOf', { n: fmt(targets.calories) }), tint: 'bg-sky-50/90 text-sky-600' },
               {
                 icon: Scale, label: t('progress.latestWeight'),
                 value: latestWeight ? `${latestWeight.kg} kg` : '—',
@@ -205,7 +205,7 @@ export const ProgressPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate 
                 <h2 className="font-extrabold text-leaf-950 text-lg">{t('progress.daily', { metric: metric === 'waterMl' ? t('diary.water').toLowerCase() : metric === 'protein' ? t('diary.protein').toLowerCase() : t('progress.caloriesWord').toLowerCase() })}</h2>
                 <p className="text-xs text-slate-400">{t('progress.chartHint', { n: fmt(chartTarget), unit: metricLabel })}</p>
               </div>
-              <div className="flex bg-leaf-50 border border-leaf-100 rounded-xl p-0.5">
+              <div className="flex bg-leaf-50/90 border border-leaf-100 rounded-xl p-0.5">
                 {([['calories', t('progress.caloriesWord')], ['protein', t('diary.protein')], ['waterMl', t('diary.water')]] as [Metric, string][]).map(([k, label]) => (
                   <button key={k} onClick={() => setMetric(k)} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${metric === k ? 'bg-leaf-600 text-white' : 'text-slate-500'}`}>
                     {k === 'waterMl' && <Droplets className="w-3.5 h-3.5" />}{label}
@@ -305,7 +305,7 @@ export const ProgressPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate 
               </thead>
               <tbody>
                 {[...series].reverse().slice(0, 10).map((d: any) => (
-                  <tr key={d.date} className="border-b border-leaf-50 hover:bg-leaf-50">
+                  <tr key={d.date} className="border-b border-leaf-50 hover:bg-leaf-50/90">
                     <td className="py-2.5 pr-3 font-bold text-leaf-950">
                       <button onClick={() => onNavigate('diary', undefined, `date=${d.date}`)} className="hover:text-leaf-600">{prettyDate(d.date, locale)}</button>
                     </td>
@@ -317,8 +317,8 @@ export const ProgressPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate 
                     <td className="py-2.5">
                       {!d.logged ? <span className="text-[11px] font-bold text-slate-400 bg-slate-50 px-2 py-1 rounded-full">{t('progress.noEntries')}</span>
                         : targets.calories && Math.abs(d.calories - targets.calories) <= targets.calories * 0.15
-                          ? <span className="text-[11px] font-bold text-leaf-700 bg-leaf-50 border border-leaf-100 px-2 py-1 rounded-full">{t('progress.onTarget')}</span>
-                          : <span className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-100 px-2 py-1 rounded-full">{d.calories > targets.calories ? t('progress.overTarget') : t('progress.underTarget')}</span>}
+                          ? <span className="text-[11px] font-bold text-leaf-700 bg-leaf-50/90 border border-leaf-100 px-2 py-1 rounded-full">{t('progress.onTarget')}</span>
+                          : <span className="text-[11px] font-bold text-amber-700 bg-amber-50/90 border border-amber-100 px-2 py-1 rounded-full">{d.calories > targets.calories ? t('progress.overTarget') : t('progress.underTarget')}</span>}
                     </td>
                   </tr>
                 ))}

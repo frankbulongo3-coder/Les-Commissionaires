@@ -75,7 +75,7 @@ const LoginGuard: React.FC<{ route: string; onNavigate: NavigateFn }> = ({ route
         <div className="mt-6 space-y-2.5">
           <button onClick={() => onNavigate('login')} className={`${primaryBtn} w-full py-3`}><LogIn className="w-4 h-4" /> {t('guard.loginBtn')}</button>
           <button onClick={() => onNavigate('register')} className={`${ghostBtn} w-full py-3`}><UserPlus className="w-4 h-4" /> {t('guard.createBtn')}</button>
-          <button onClick={() => void guest()} disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-leaf-300 text-leaf-800 font-bold text-sm py-3 hover:bg-leaf-50 transition disabled:bg-slate-100 disabled:text-slate-500 disabled:border-slate-300 disabled:cursor-not-allowed">
+          <button onClick={() => void guest()} disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-leaf-300 text-leaf-800 font-bold text-sm py-3 hover:bg-leaf-50/90 transition disabled:bg-slate-100 disabled:text-slate-500 disabled:border-slate-300 disabled:opacity-90 disabled:cursor-not-allowed">
             <Eye className="w-4 h-4" /> {busy ? t('guard.preparing') : t('guard.guestBtn')}
           </button>
         </div>
@@ -131,7 +131,7 @@ const AppContent: React.FC = () => {
           <LoginGuard route={route} onNavigate={navigate} />
         ) : unknown ? (
           <div className="max-w-xl mx-auto px-4 py-20 text-center animate-fade-up">
-            <span className="mx-auto w-16 h-16 rounded-3xl bg-leaf-50 border border-leaf-100 text-leaf-600 flex items-center justify-center">
+            <span className="mx-auto w-16 h-16 rounded-3xl bg-leaf-50/90 border border-leaf-100 text-leaf-600 flex items-center justify-center">
               <Leaf className="w-8 h-8" />
             </span>
             <h1 className="mt-5 text-2xl font-black text-leaf-950">{t('notfound.title')}</h1>

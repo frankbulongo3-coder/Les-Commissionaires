@@ -47,7 +47,7 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
   const go = (tab: string) => { setMenuOpen(false); setUserOpen(false); onNavigate(tab); };
 
   return (
-    <header className="sticky top-0 z-50 bg-white backdrop-blur-md border-b border-leaf-100 shadow-[0_1px_0_0_rgba(21,115,71,0.06)]">
+    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-leaf-100 shadow-[0_1px_0_0_rgba(21,115,71,0.06)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-3">
           <Logo onClick={() => go('home')} />
@@ -58,7 +58,7 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
                 key={l.tab}
                 onClick={() => go(l.tab)}
                 className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition ${
-                  currentTab === l.tab ? 'bg-leaf-50 text-leaf-800' : 'text-slate-600 hover:text-leaf-800 hover:bg-leaf-50'
+                  currentTab === l.tab ? 'bg-leaf-50/90 text-leaf-800' : 'text-slate-600 hover:text-leaf-800 hover:bg-leaf-50/90'
                 }`}
               >
                 {l.icon}<span>{t(l.labelKey)}</span>
@@ -71,7 +71,7 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
               <button
                 onClick={() => go('admin')}
                 className={`hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition ${
-                  currentTab === 'admin' ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                  currentTab === 'admin' ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-amber-50/90 text-amber-800 border-amber-200 hover:bg-amber-100'
                 }`}
               >
                 <ShieldCheck className="w-4 h-4" /> {t('nav.admin')}
@@ -80,7 +80,7 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
 
             <button
               onClick={() => go('cart')}
-              className="relative w-10 h-10 rounded-xl border border-leaf-200 bg-white flex items-center justify-center text-leaf-800 hover:bg-leaf-50 transition"
+              className="relative w-10 h-10 rounded-xl border border-leaf-200 bg-white flex items-center justify-center text-leaf-800 hover:bg-leaf-50/90 transition"
               aria-label={t('market.cartTitle')}
             >
               <ShoppingBasket className="w-5 h-5" />
@@ -90,7 +90,7 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
             </button>
 
             {/* Language: FR / EN */}
-            <div className="flex bg-leaf-50 border border-leaf-200 rounded-xl p-0.5" role="group" aria-label="Language / Langue">
+            <div className="flex bg-leaf-50/90 border border-leaf-200 rounded-xl p-0.5" role="group" aria-label="Language / Langue">
               {(['fr', 'en'] as const).map(l => (
                 <button
                   key={l}
@@ -104,7 +104,7 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
               <div className="relative" ref={userRef}>
                 <button
                   onClick={() => setUserOpen(v => !v)}
-                  className="flex items-center gap-2 rounded-xl pl-1.5 pr-2.5 py-1.5 hover:bg-leaf-50 transition"
+                  className="flex items-center gap-2 rounded-xl pl-1.5 pr-2.5 py-1.5 hover:bg-leaf-50/90 transition"
                 >
                   <span className="w-8 h-8 rounded-full mabi-gradient-bg text-white text-xs font-extrabold flex items-center justify-center">{initials}</span>
                   <span className="hidden md:block text-left leading-tight">
@@ -119,27 +119,27 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
                       <p className="text-sm font-bold text-leaf-950 truncate">{user.name}</p>
                       <p className="text-xs text-slate-400 truncate">{user.email}</p>
                     </div>
-                    <button onClick={() => go('profile')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-leaf-50 hover:text-leaf-800">
+                    <button onClick={() => go('profile')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-leaf-50/90 hover:text-leaf-800">
                       <User className="w-4 h-4" /> {t('nav.myProfile')}
                     </button>
-                    <button onClick={() => go('diary')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-leaf-50 hover:text-leaf-800">
+                    <button onClick={() => go('diary')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-leaf-50/90 hover:text-leaf-800">
                       <NotebookPen className="w-4 h-4" /> {t('nav.todayDiary')}
                     </button>
-                    <button onClick={() => go('my_orders')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-leaf-50 hover:text-leaf-800">
+                    <button onClick={() => go('my_orders')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-leaf-50/90 hover:text-leaf-800">
                       <Package className="w-4 h-4" /> {t('orders.title')}
                     </button>
-                    <button onClick={() => go('owner')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-amber-50">
+                    <button onClick={() => go('owner')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-amber-50/90">
                       <StoreIcon className="w-4 h-4 text-amber-600" /> {t('nav.owner')}
                       {isOwner && <span className="ml-auto text-[10px] font-black px-1.5 py-0.5 rounded-full bg-slate-950 text-amber-400">{t('admin.roleOwner')}</span>}
                     </button>
                     {isAdmin && (
-                      <button onClick={() => go('admin')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-amber-700 hover:bg-amber-50">
+                      <button onClick={() => go('admin')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-amber-700 hover:bg-amber-50/90">
                         <ShieldCheck className="w-4 h-4" /> {t('nav.admin')}
                       </button>
                     )}
                     <button
                       onClick={() => { setUserOpen(false); logout(); go('home'); }}
-                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 border-t border-leaf-50"
+                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50/90 border-t border-leaf-50"
                     >
                       <LogOut className="w-4 h-4" /> {t('nav.logout')}
                     </button>
@@ -159,7 +159,7 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
 
             <button
               onClick={() => setMenuOpen(v => !v)}
-              className="lg:hidden p-2.5 rounded-xl hover:bg-leaf-50 text-slate-600"
+              className="lg:hidden p-2.5 rounded-xl hover:bg-leaf-50/90 text-slate-600"
               aria-label="Menu"
             >
               {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -169,24 +169,24 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
       </div>
 
       {menuOpen && (
-        <nav className="lg:hidden border-t border-leaf-100 bg-white px-4 py-3 space-y-1">
-          <button onClick={() => go('home')} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-leaf-50">
+        <nav className="lg:hidden border-t border-leaf-100 bg-white/95 px-4 py-3 space-y-1">
+          <button onClick={() => go('home')} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-leaf-50/90">
             <Home className="w-4 h-4 text-leaf-600" /> {t('nav.menuHome')}
           </button>
           {LINKS.map(l => (
-            <button key={l.tab} onClick={() => go(l.tab)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-leaf-50">
+            <button key={l.tab} onClick={() => go(l.tab)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-leaf-50/90">
               <span className="text-leaf-600">{l.icon}</span> {t(l.labelKey)}
             </button>
           ))}
-          <button onClick={() => go('owner')} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-950 bg-amber-50 border border-amber-100 hover:bg-amber-100">
+          <button onClick={() => go('owner')} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-950 bg-amber-50/90 border border-amber-100 hover:bg-amber-100">
             <StoreIcon className="w-4 h-4 text-amber-600" /> {t('nav.owner')}
           </button>
           {user ? (
-            <button onClick={() => go('profile')} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-leaf-50">
+            <button onClick={() => go('profile')} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-leaf-50/90">
               <User className="w-4 h-4 text-leaf-600" /> {t('nav.myProfileShort')}
             </button>
           ) : (
-            <button onClick={() => go('login')} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-leaf-50">
+            <button onClick={() => go('login')} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-leaf-50/90">
               <User className="w-4 h-4 text-leaf-600" /> {t('nav.loginRegister')}
             </button>
           )}
@@ -209,7 +209,7 @@ export const BottomNav: React.FC<{ currentTab: string; onNavigate: NavigateFn }>
     { tab: 'progress', labelKey: 'bottom.progress', icon: TrendingUp }
   ];
   return (
-    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-white backdrop-blur border-t border-leaf-100 pb-[env(safe-area-inset-bottom)]">
+    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur border-t border-leaf-100 pb-[env(safe-area-inset-bottom)]">
       <div className="grid grid-cols-5">
         {items.map(item => {
           const active = currentTab === item.tab;

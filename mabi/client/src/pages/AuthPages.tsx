@@ -18,7 +18,7 @@ const Shell: React.FC<{ title: string; subtitle: string; children: React.ReactNo
       <div className="absolute bottom-0 p-10 text-white max-w-lg">
         <img src="logo.png" alt="Mabi" className="h-14 w-auto bg-white rounded-2xl px-3 py-1.5 object-contain" />
         <p className="mt-5 text-2xl font-black leading-snug">{t('auth.shellTitle')}</p>
-        <p className="mt-2 text-sm text-white leading-relaxed">{t('auth.shellSub')}</p>
+        <p className="mt-2 text-sm text-white/90 leading-relaxed">{t('auth.shellSub')}</p>
       </div>
     </div>
     <div className="flex items-center justify-center px-4 py-10 bg-[#f6f8f3]">
@@ -112,7 +112,7 @@ export const LoginPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
       <div className="flex items-center gap-3 my-4">
         <span className="flex-1 h-px bg-leaf-100" /><span className="text-[11px] font-bold text-slate-400">{t('common.or')}</span><span className="flex-1 h-px bg-leaf-100" />
       </div>
-      <button onClick={() => void guest()} disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-leaf-300 text-leaf-800 font-bold text-sm py-3 hover:bg-leaf-50 transition disabled:bg-slate-100 disabled:text-slate-500 disabled:border-slate-300 disabled:cursor-not-allowed">
+      <button onClick={() => void guest()} disabled={busy} className="w-full inline-flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-leaf-300 text-leaf-800 font-bold text-sm py-3 hover:bg-leaf-50/90 transition disabled:bg-slate-100 disabled:text-slate-500 disabled:border-slate-300 disabled:opacity-90 disabled:cursor-not-allowed">
         {t('auth.continueGuest')} <ArrowRight className="w-4 h-4" />
       </button>
       <p className="text-[11px] text-slate-400 text-center mt-2 leading-relaxed">{t('auth.guestNote')}</p>
@@ -122,7 +122,7 @@ export const LoginPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
         <button onClick={() => onNavigate('register')} className="font-extrabold text-leaf-700 hover:text-leaf-600">{t('auth.createFree')}</button>
       </p>
       {needsAdmin && (
-        <button onClick={() => onNavigate('admin-setup')} className="mt-3 w-full flex items-center justify-center gap-2 text-xs font-extrabold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl py-2.5 hover:bg-amber-100 transition">
+        <button onClick={() => onNavigate('admin-setup')} className="mt-3 w-full flex items-center justify-center gap-2 text-xs font-extrabold text-amber-700 bg-amber-50/90 border border-amber-200 rounded-xl py-2.5 hover:bg-amber-100 transition">
           <ShieldCheck className="w-4 h-4" /> {t('auth.adminSetupNote')}
         </button>
       )}
@@ -199,7 +199,7 @@ export const RegisterPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate 
           <p className="mt-1 text-[11px] text-slate-400">{t('geo.help')}</p>
         </div>
 
-        <label className={`flex items-start gap-3 rounded-2xl border-2 p-3.5 cursor-pointer transition ${ownerAccount ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white hover:border-amber-200'}`}>
+        <label className={`flex items-start gap-3 rounded-2xl border-2 p-3.5 cursor-pointer transition ${ownerAccount ? 'border-amber-400 bg-amber-50/90' : 'border-slate-200 bg-white hover:border-amber-200'}`}>
           <input type="checkbox" checked={ownerAccount} onChange={e => setOwnerAccount(e.target.checked)} className="mt-0.5 w-4 h-4 accent-amber-500" />
           <span>
             <span className="flex items-center gap-1.5 text-sm font-extrabold text-slate-900"><StoreIcon className="w-4 h-4 text-amber-600" /> {t('owner.registerOwner')}</span>
@@ -211,7 +211,7 @@ export const RegisterPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate 
           {showBody ? t('auth.hideBody') : t('auth.showBody')}
         </button>
         {showBody && (
-          <div className="grid grid-cols-2 gap-2.5 bg-leaf-50 border border-leaf-100 rounded-2xl p-3.5 animate-pop">
+          <div className="grid grid-cols-2 gap-2.5 bg-leaf-50/90 border border-leaf-100 rounded-2xl p-3.5 animate-pop">
             <div>
               <label className={labelCls}>{t('profile.sex')}</label>
               <select value={form.sex} onChange={e => setForm(f => ({ ...f, sex: e.target.value }))} className={fieldCls}>
@@ -286,7 +286,7 @@ export const AdminSetupPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigat
         <p className="flex items-center gap-2 text-sm font-semibold text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> {t('auth.checkingInstall')}</p>
       ) : !needsAdmin ? (
         <div className="space-y-3">
-          <p className="flex items-start gap-2.5 text-sm font-semibold text-leaf-800 bg-leaf-50 border border-leaf-100 rounded-2xl px-4 py-3">
+          <p className="flex items-start gap-2.5 text-sm font-semibold text-leaf-800 bg-leaf-50/90 border border-leaf-100 rounded-2xl px-4 py-3">
             <ShieldCheck className="w-5 h-5 shrink-0 text-leaf-600" />
             {t('auth.adminExists')}
           </p>

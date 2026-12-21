@@ -111,7 +111,7 @@ export const StorePage: React.FC<{ storeId: string; onNavigate: NavigateFn }> = 
           return (
             <article key={p.id} className="bg-white border border-leaf-100 rounded-2xl p-4 shadow-sm flex flex-col animate-fade-up">
               <div className="flex items-start gap-3">
-                <span className="w-11 h-11 rounded-xl bg-leaf-50 text-leaf-700 flex items-center justify-center shrink-0">
+                <span className="w-11 h-11 rounded-xl bg-leaf-50/90 text-leaf-700 flex items-center justify-center shrink-0">
                   <CategoryIcon category={p.category} className="w-6 h-6" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -131,17 +131,17 @@ export const StorePage: React.FC<{ storeId: string; onNavigate: NavigateFn }> = 
                   <span className="text-xs text-slate-400"> / {t('market.perServing')}</span>
                 </div>
                 {qty > 0 ? (
-                  <div className="inline-flex items-center gap-1 bg-leaf-50 border border-leaf-200 rounded-xl p-1">
+                  <div className="inline-flex items-center gap-1 bg-leaf-50/90 border border-leaf-200 rounded-xl p-1">
                     <button onClick={() => setQty(storeId, p.id, qty - 1)} className="w-8 h-8 rounded-lg bg-white border border-leaf-200 flex items-center justify-center text-leaf-800 hover:bg-leaf-100" aria-label="-">
                       <Minus className="w-4 h-4" />
                     </button>
                     <span className="min-w-[28px] text-center font-black text-leaf-950">{qty}</span>
-                    <button onClick={() => add(p)} disabled={qty >= p.stock} className="w-8 h-8 rounded-lg bg-white border border-leaf-200 flex items-center justify-center text-leaf-800 hover:bg-leaf-100 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed" aria-label="+">
+                    <button onClick={() => add(p)} disabled={qty >= p.stock} className="w-8 h-8 rounded-lg bg-white border border-leaf-200 flex items-center justify-center text-leaf-800 hover:bg-leaf-100 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:opacity-90 disabled:cursor-not-allowed" aria-label="+">
                       <Plus className="w-4 h-4" />
                     </button>
                   </div>
                 ) : (
-                  <button onClick={() => add(p)} disabled={out} className="inline-flex items-center gap-1.5 rounded-xl bg-leaf-600 hover:bg-leaf-500 disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-white text-sm font-bold px-4 py-2 transition active:scale-[0.97]">
+                  <button onClick={() => add(p)} disabled={out} className="inline-flex items-center gap-1.5 rounded-xl bg-leaf-600 hover:bg-leaf-500 disabled:bg-slate-300 disabled:text-slate-600 disabled:opacity-90 disabled:cursor-not-allowed text-white text-sm font-bold px-4 py-2 transition active:scale-[0.97]">
                     <ShoppingBasket className="w-4 h-4" /> {t('market.addToCart')}
                   </button>
                 )}
