@@ -251,8 +251,6 @@ export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => 
     ['parcel', t('pkg.title')]
   ];
   const partners: { name: string; file: string }[] = [
-    { name: 'M-Pesa', file: 'mpesa.png' },
-    { name: 'Orange Money', file: 'orange-money.png' },
     { name: 'Airtel Money', file: 'airtel-money.png' },
     { name: 'Visa', file: 'visa.png' },
     { name: 'Mastercard', file: 'mastercard.png' }
