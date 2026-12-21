@@ -27,22 +27,30 @@ the startup file, so no path configuration is needed.
 
 ## Option B — HTML upload to public_html (static files)
 
-If you prefer uploading plain HTML files (or your host has no Node support):
+Use the **flat** zip `mabi-cpanel.zip` — its files sit at the archive root
+(`index.html`, `assets/`, `.htaccess`, images), with **no extra folder**,
+so extracting it in cPanel puts everything in the right place:
 
 1. Run the Node server somewhere it can stay up — either as the cPanel Node
    app from Option A, or in cPanel **Terminal** with `npm start`
    (default port **5001**).
 2. In cPanel **File Manager**, open the folder where your site lives
    (`public_html/` or any subfolder / addon domain root).
-3. Upload the **contents** of the bundled `public_html/` folder from this
-   project — `index.html`, `assets/`, the images **and** `.htaccess`.
-   (All paths inside are relative, so any folder works.)
-4. Open `.htaccess` and check the API proxy port matches your server:
+3. **Upload** `mabi-cpanel.zip` into that folder.
+4. Right-click the zip → **Extract** → extract into the **same folder**.
+5. Verify the layout — inside `public_html` you must see `index.html`,
+   `assets/`, `.htaccess` **directly** (NOT inside a `mabi/` folder).
+   If you see a folder called `mabi`, you extracted the wrong zip —
+   delete that folder and redo steps 3–4 with `mabi-cpanel.zip`.
+6. If your Node app uses a different port, edit `.htaccess`:
    `RewriteRule ^api/(.*)$ http://127.0.0.1:5001/api/$1 [P,L]`
-   Change `5001` if your Node app uses a different port.
-5. Visit your domain — the Mabi app loads from the HTML files and talks to
+7. Visit your domain — the Mabi app loads from the HTML files and talks to
    the Node server through the `/api` proxy.
 
+> **Seeing a list of files instead of the app?** Your files are one folder
+> too deep. Move `index.html` + `assets/` up one level so they sit directly
+> in `public_html`.
+>
 > Data (accounts, diary) lives in the Node server's `server/data/db.json`,
 > exactly as in Option A.
 

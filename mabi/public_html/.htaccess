@@ -1,20 +1,24 @@
 # ============================================================
 #  Mabi — cPanel upload (.htaccess)
-#  Upload the CONTENTS of the public_html/ folder (index.html,
-#  assets/, images, and this .htaccess) into cPanel public_html.
+#  IMPORTANT: these files must sit DIRECTLY in public_html
+#  (or your subfolder / addon domain root) — NOT inside
+#  another folder.
 # ============================================================
+
+# Always serve index.html for the folder
+DirectoryIndex index.html
+
+# Never show a directory file listing
+Options -Indexes
+
 RewriteEngine On
 
 # --- 1) API proxy -------------------------------------------------------
 # /api/* is forwarded to the Mabi Node server.
-# EDIT the port below: use the port of your cPanel Node app
-# (Setup Node.js App shows it), or 5001 if you run the server yourself
-# with `npm start` in Terminal.
+# EDIT the port if your Node app uses a different one (default 5001).
 RewriteRule ^api/(.*)$ http://127.0.0.1:5001/api/$1 [P,L]
 
 # --- 2) App fallback ----------------------------------------------------
-# Unknown paths serve index.html (the app uses hash routes like
-# yoursite.com/#/diary, so this is just a safety net).
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ index.html [L]
