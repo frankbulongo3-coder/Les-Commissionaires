@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bike, LogIn, LogOut, MapPin, Navigation, Pause, Phone, Play, Route, CheckCircle2, Package, KeyRound } from 'lucide-react';
+import { Bike, LogIn, LogOut, MapPin, Navigation, Pause, Phone, Play, Route, CheckCircle2, Package } from 'lucide-react';
 import { api, COURIER_TOKEN_KEY, type Courier, type MarketOrder, type ParcelDelivery } from '../lib/api';
 import { useLang } from '../i18n';
 import { useToast, Spinner, EmptyState, primaryBtn, ghostBtn, fieldCls, labelCls } from '../components/ui';
@@ -372,39 +372,26 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
         </div>
       )}
 
-      {/* Parcel jobs A → B: accept, navigate, prove handover with codes */}
+      {/* Parcel jobs A → B — big buttons, code-verified steps */}
       <section className="mt-8">
-        <h2 className="text-xl font-black text-leaf-950 flex items-center gap-2">
-          <Package className="w-6 h-6 text-leaf-600" /> {t('pkg.jobsTitle')}
+        <h2 className="text-base font-black text-leaf-950 flex items-center gap-2">
+          <Package className="w-5 h-5 text-leaf-600" /> {t('pkg.jobsTitle')}
         </h2>
 
         {activeParcel ? (
-          <div className="mt-4 bg-white border-2 border-leaf-600 rounded-3xl p-5 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-lg font-black text-leaf-950">{activeParcel.code}</p>
-                <p className="text-xs text-slate-500">
-                  {activeParcel.description || ''} · {t('pkg.earn')}: <b className="text-leaf-800">${Number(activeParcel.fee).toFixed(2)}</b> · {formatDistance(activeParcel.distanceKm)}
-                </p>
-              </div>
-              <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${statusChipClass(activeParcel.status === 'assigned' ? 'pending' : activeParcel.status)}`}>
-                {activeParcel.status === 'assigned' ? t('pkg.status.assigned') : t(`market.status.${activeParcel.status}`)}
-              </span>
+          <div className="mt-3 bg-white border-2 border-leaf-600 rounded-3xl p-4 shadow-sm">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-black text-leaf-950 text-lg tracking-widest">{activeParcel.code}</p>
+              <p className="text-lg font-black text-leaf-700">${Number(activeParcel.fee).toFixed(2)}</p>
             </div>
-            <p className="mt-2 text-sm text-slate-700">
-              📦 <b>{activeParcel.pickup.label || 'A'}</b> → 🎯 <b>{activeParcel.dropoff.label || 'B'}</b>
-            </p>
-            <p className="text-xs text-slate-500">
-              {activeParcel.senderName} ({activeParcel.senderPhone}) → {activeParcel.recipientName} ({activeParcel.recipientPhone})
-            </p>
+            <p className="mt-1 text-sm font-bold text-slate-700">📦 {activeParcel.pickup.label || 'A'} → 🎯 {activeParcel.dropoff.label || 'B'}</p>
             {(() => {
               const target = activeParcel.status === 'assigned' ? activeParcel.pickup : activeParcel.dropoff;
               const dist = myPos ? haversineKm(myPos, target) : null;
               if (dist == null) return null;
               return (
-                <p className="mt-2 text-sm font-bold text-leaf-900">
-                  <MapPin className="w-4 h-4 inline text-leaf-600" />{' '}
-                  {activeParcel.status === 'assigned' ? t('pkg.toPickup') : t('pkg.toDropoff')}: {formatDistance(dist)}
+                <p className="mt-1 text-sm font-bold text-leaf-900">
+                  <MapPin className="w-4 h-4 inline text-leaf-600" /> {formatDistance(dist)}
                   {dist < 0.15 && (
                     <span className="ml-2 text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-600 text-white animate-pulse">
                       {t('pkg.arrived')}
@@ -415,79 +402,69 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
             })()}
 
             {activeParcel.status === 'assigned' && (
-              <div className="mt-3 space-y-2.5">
-                <a href={directionsUrl(activeParcel.pickup)} target="_blank" rel="noreferrer" className={`${ghostBtn} inline-flex items-center gap-2`}>
-                  <Navigation className="w-4 h-4" /> {t('pkg.navigatePickup')}
-                </a>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="relative">
-                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input inputMode="numeric" maxLength={4} placeholder={t('pkg.enterPickupCode')}
-                      className={`${fieldCls} !w-52 !pl-9 text-center tracking-[0.3em] font-black`}
-                      value={pickupCodeInput} onChange={e => setPickupCodeInput(e.target.value.replace(/\D/g, ''))} />
-                  </span>
-                  <button onClick={() => void parcelAct('picked_up', pickupCodeInput)} className={primaryBtn}>{t('pkg.confirmPickup')}</button>
-                </div>
-              </div>
-            )}
-
-            {activeParcel.status === 'picked_up' && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                <a href={directionsUrl(activeParcel.dropoff)} target="_blank" rel="noreferrer" className={`${ghostBtn} inline-flex items-center gap-2`}>
-                  <Navigation className="w-4 h-4" /> {t('pkg.navigateDrop')}
-                </a>
-                <button onClick={() => void parcelAct('on_the_way')} className={primaryBtn}>{t('pkg.startDelivery')}</button>
-              </div>
-            )}
-
-            {activeParcel.status === 'on_the_way' && (
-              <div className="mt-3 space-y-2.5">
-                <a href={directionsUrl(activeParcel.dropoff)} target="_blank" rel="noreferrer" className={`${ghostBtn} inline-flex items-center gap-2`}>
-                  <Navigation className="w-4 h-4" /> {t('pkg.navigateDrop')}
-                </a>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="relative">
-                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input inputMode="numeric" maxLength={4} placeholder={t('pkg.enterDropoffCode')}
-                      className={`${fieldCls} !w-52 !pl-9 text-center tracking-[0.3em] font-black`}
-                      value={dropoffCodeInput} onChange={e => setDropoffCodeInput(e.target.value.replace(/\D/g, ''))} />
-                  </span>
-                  <button onClick={() => void parcelAct('delivered', dropoffCodeInput)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-leaf-600 hover:bg-leaf-500 text-white text-sm font-bold px-4 py-2.5 transition">
-                    <CheckCircle2 className="w-4 h-4" /> {t('pkg.confirmDelivery')}
+              <div className="mt-3 space-y-2">
+                <input inputMode="numeric" maxLength={4} placeholder="• • • •"
+                  className={`${fieldCls} text-2xl text-center font-black tracking-[0.4em] !py-3`}
+                  value={pickupCodeInput} onChange={e => setPickupCodeInput(e.target.value.replace(/\D/g, ''))} />
+                <div className="flex gap-2">
+                  <a href={directionsUrl(activeParcel.pickup)} target="_blank" rel="noreferrer" aria-label={t('pkg.navigatePickup')}
+                    className="w-12 rounded-2xl bg-leaf-50 border border-leaf-200 text-leaf-700 flex items-center justify-center shrink-0">
+                    <Navigation className="w-5 h-5" />
+                  </a>
+                  <button onClick={() => void parcelAct('picked_up', pickupCodeInput)} className={`${primaryBtn} flex-1 !py-3`}>
+                    🔑 {t('pkg.confirmPickup')}
                   </button>
                 </div>
               </div>
             )}
 
-            <div className="mt-3">
-              <button onClick={() => void simulateParcel()} className={`${ghostBtn} inline-flex items-center gap-2`}>
-                <Route className="w-4 h-4" /> {t('pkg.simulateParcel')}
-              </button>
-            </div>
+            {activeParcel.status === 'picked_up' && (
+              <div className="mt-3 flex gap-2">
+                <a href={directionsUrl(activeParcel.dropoff)} target="_blank" rel="noreferrer" aria-label={t('pkg.navigateDrop')}
+                  className="w-12 rounded-2xl bg-leaf-50 border border-leaf-200 text-leaf-700 flex items-center justify-center shrink-0">
+                  <Navigation className="w-5 h-5" />
+                </a>
+                <button onClick={() => void parcelAct('on_the_way')} className={`${primaryBtn} flex-1 !py-3`}>
+                  🚚 {t('pkg.startDelivery')}
+                </button>
+              </div>
+            )}
+
+            {activeParcel.status === 'on_the_way' && (
+              <div className="mt-3 space-y-2">
+                <input inputMode="numeric" maxLength={4} placeholder="• • • •"
+                  className={`${fieldCls} text-2xl text-center font-black tracking-[0.4em] !py-3`}
+                  value={dropoffCodeInput} onChange={e => setDropoffCodeInput(e.target.value.replace(/\D/g, ''))} />
+                <div className="flex gap-2">
+                  <a href={directionsUrl(activeParcel.dropoff)} target="_blank" rel="noreferrer" aria-label={t('pkg.navigateDrop')}
+                    className="w-12 rounded-2xl bg-leaf-50 border border-leaf-200 text-leaf-700 flex items-center justify-center shrink-0">
+                    <Navigation className="w-5 h-5" />
+                  </a>
+                  <button onClick={() => void parcelAct('delivered', dropoffCodeInput)}
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-leaf-600 hover:bg-leaf-500 text-white font-black px-4 py-3 transition shadow">
+                    <CheckCircle2 className="w-5 h-5" /> {t('pkg.confirmDelivery')}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <button onClick={() => void simulateParcel()}
+              className="mt-2 text-xs font-bold text-slate-400 inline-flex items-center gap-1">
+              <Route className="w-3.5 h-3.5" /> {t('pkg.simulateParcel')}
+            </button>
           </div>
         ) : parcelsAvailable.length === 0 ? (
           <p className="mt-2 text-sm text-slate-400">{t('pkg.noJobs')}</p>
         ) : (
-          <div className="mt-4 space-y-2.5">
-            <p className="text-xs font-extrabold uppercase tracking-wide text-slate-400 flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5" /> {t('pkg.available')}
-            </p>
+          <div className="mt-3 space-y-2">
             {parcelsAvailable.map(pr => (
-              <div key={pr.id} className="bg-white border border-leaf-100 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-black text-leaf-950">
-                    {pr.code} <span className="text-xs font-bold text-leaf-700">${Number(pr.fee).toFixed(2)}</span>
-                  </p>
-                  <p className="text-sm text-slate-600 truncate">
-                    📦 {pr.pickup.label || 'A'} → 🎯 {pr.dropoff.label || 'B'}{pr.description ? ` · ${pr.description}` : ''}
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    {formatDistance(pr.distanceKm)}
-                    {pr.distToPickupKm != null ? ` · ${t('pkg.toPickup')}: ${formatDistance(pr.distToPickupKm)}` : ''}
-                  </p>
+              <div key={pr.id} className="bg-white border border-leaf-100 rounded-2xl p-3 shadow-sm flex items-center gap-3">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-slate-700 truncate">📦 {pr.pickup.label || 'A'} → 🎯 {pr.dropoff.label || 'B'}</p>
+                  <p className="text-xs text-slate-400">{pr.code} · {formatDistance(pr.distanceKm)}{pr.distToPickupKm != null ? ` · 📍 ${formatDistance(pr.distToPickupKm)}` : ''}</p>
                 </div>
-                <button onClick={() => void acceptParcel(pr)} className={primaryBtn}>{t('pkg.accept')}</button>
+                <span className="font-black text-leaf-700 shrink-0">${Number(pr.fee).toFixed(2)}</span>
+                <button onClick={() => void acceptParcel(pr)} className={`${primaryBtn} shrink-0`}>{t('pkg.accept')}</button>
               </div>
             ))}
           </div>

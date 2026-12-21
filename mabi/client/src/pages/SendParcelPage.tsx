@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Crosshair, KeyRound, MapPin, Package, Route } from 'lucide-react';
+import { CheckCircle2, Crosshair, Package, Plus, Route } from 'lucide-react';
 import { api, type ParcelDelivery } from '../lib/api';
 import { useLang } from '../i18n';
-import { useToast, ghostBtn, primaryBtn, fieldCls, labelCls } from '../components/ui';
+import { useToast, ghostBtn, primaryBtn, fieldCls } from '../components/ui';
 import { LiveMap, type MapMarker } from '../components/LiveMap';
 import { formatDistance, haversineKm, parcelFeeForClient } from '../lib/geoTrack';
 import type { NavigateFn } from '../components/Navbar';
@@ -17,47 +17,35 @@ interface PointState {
 
 const emptyPoint: PointState = { label: '', lat: '', lng: '' };
 
-const PointEditor: React.FC<{
-  title: string;
+const PointRow: React.FC<{
   emoji: string;
-  gpsLabel: string;
+  placeholder: string;
   point: PointState;
   onChange: (p: PointState) => void;
   onGps: () => void;
   latLabel: string;
   lngLabel: string;
-  labelLabel: string;
-}> = ({ title, emoji, gpsLabel, point, onChange, onGps, latLabel, lngLabel, labelLabel }) => (
-  <div className="rounded-2xl border border-leaf-100 p-4">
-    <div className="flex items-center justify-between gap-2">
-      <h3 className="font-black text-leaf-950 flex items-center gap-2">
-        <span aria-hidden>{emoji}</span> {title}
-      </h3>
-      <button type="button" onClick={onGps} className={`${ghostBtn} !py-1.5 !px-3 text-xs inline-flex items-center gap-1.5`}>
-        <Crosshair className="w-3.5 h-3.5" /> {gpsLabel}
+}> = ({ emoji, placeholder, point, onChange, onGps, latLabel, lngLabel }) => (
+  <div>
+    <div className="flex items-center gap-2">
+      <span className="w-10 h-10 rounded-full bg-leaf-50 border border-leaf-200 flex items-center justify-center text-lg shrink-0" aria-hidden>{emoji}</span>
+      <input className={`${fieldCls} flex-1`} value={point.label} placeholder={placeholder}
+        onChange={e => onChange({ ...point, label: e.target.value })} />
+      <button type="button" onClick={onGps} aria-label="GPS"
+        className="w-10 h-10 rounded-full bg-leaf-600 text-white flex items-center justify-center shrink-0 shadow">
+        <Crosshair className="w-5 h-5" />
       </button>
     </div>
-    <div className="mt-3">
-      <label className={labelCls}>{labelLabel}</label>
-      <input className={fieldCls} value={point.label} onChange={e => onChange({ ...point, label: e.target.value })}
-        placeholder="Gombe, Kinshasa…" />
-    </div>
-    <div className="mt-2 grid grid-cols-2 gap-2">
-      <div>
-        <label className={labelCls}>{latLabel}</label>
-        <input className={fieldCls} inputMode="decimal" value={point.lat}
-          onChange={e => onChange({ ...point, lat: e.target.value })} placeholder="-4.315000" />
-      </div>
-      <div>
-        <label className={labelCls}>{lngLabel}</label>
-        <input className={fieldCls} inputMode="decimal" value={point.lng}
-          onChange={e => onChange({ ...point, lng: e.target.value })} placeholder="15.312000" />
-      </div>
+    <div className="flex gap-2 mt-2 pl-12">
+      <input className={`${fieldCls} flex-1 !py-1.5 text-xs font-mono`} inputMode="decimal" value={point.lat}
+        placeholder={latLabel} onChange={e => onChange({ ...point, lat: e.target.value })} />
+      <input className={`${fieldCls} flex-1 !py-1.5 text-xs font-mono`} inputMode="decimal" value={point.lng}
+        placeholder={lngLabel} onChange={e => onChange({ ...point, lng: e.target.value })} />
     </div>
   </div>
 );
 
-/** Send a parcel from point A to point B — live GPS quote, server-priced fee. */
+/** Send a parcel A → B. Simple form, GPS points, live price, secure codes. */
 export const SendParcelPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => {
   const { t } = useLang();
   const toast = useToast();
@@ -144,39 +132,32 @@ export const SendParcelPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigat
 
   if (created) {
     return (
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-28 animate-fade-up">
+      <div className="max-w-md mx-auto px-4 py-10 pb-28 animate-fade-up">
         <div className="bg-white border border-leaf-100 rounded-3xl shadow-sm p-6 text-center">
-          <span className="mx-auto w-14 h-14 rounded-2xl mabi-gradient-bg text-white flex items-center justify-center shadow">
-            <Package className="w-7 h-7" />
-          </span>
-          <h1 className="mt-3 text-2xl font-black text-leaf-950">{t('pkg.createdTitle')}</h1>
-          <p className="mt-1 text-3xl font-black tracking-widest text-leaf-700">{created.code}</p>
-          <p className="mt-1 text-sm text-slate-500">
-            {formatDistance(created.distanceKm)} · ${Number(created.fee).toFixed(2)} · {created.paymentMethod}
-          </p>
+          <CheckCircle2 className="w-12 h-12 text-leaf-600 mx-auto" />
+          <p className="mt-2 text-2xl font-black tracking-widest text-leaf-950">{created.code}</p>
+          <p className="text-sm text-slate-500">{formatDistance(created.distanceKm)} · ${Number(created.fee).toFixed(2)}</p>
 
-          <div className="mt-5 grid sm:grid-cols-2 gap-3 text-left">
-            <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50/60 p-4">
-              <p className="text-xs font-extrabold uppercase tracking-wide text-emerald-700 flex items-center gap-1.5">
-                <KeyRound className="w-3.5 h-3.5" /> 📦 {t('pkg.pickupCode')}
-              </p>
-              <p className="mt-1 text-3xl font-black tracking-[0.3em] text-emerald-900">{created.pickupCode}</p>
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50/70 py-3">
+              <p className="text-[11px] font-extrabold uppercase tracking-wide text-emerald-700">📦 {t('pkg.pickupCode')}</p>
+              <p className="text-3xl font-black tracking-[0.25em] text-emerald-900">{created.pickupCode}</p>
             </div>
-            <div className="rounded-2xl border-2 border-red-200 bg-red-50/60 p-4">
-              <p className="text-xs font-extrabold uppercase tracking-wide text-red-700 flex items-center gap-1.5">
-                <KeyRound className="w-3.5 h-3.5" /> 🎯 {t('pkg.dropoffCode')}
-              </p>
-              <p className="mt-1 text-3xl font-black tracking-[0.3em] text-red-900">{created.dropoffCode}</p>
+            <div className="rounded-2xl border-2 border-red-200 bg-red-50/70 py-3">
+              <p className="text-[11px] font-extrabold uppercase tracking-wide text-red-700">🎯 {t('pkg.dropoffCode')}</p>
+              <p className="text-3xl font-black tracking-[0.25em] text-red-900">{created.dropoffCode}</p>
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap justify-center gap-2">
+          <div className="mt-6 flex gap-2">
             <button
               onClick={() => onNavigate(`track_parcel/${created.code}?phone=${encodeURIComponent(created.senderPhone)}`)}
-              className={`${primaryBtn} inline-flex items-center gap-2`}>
+              className={`${primaryBtn} flex-1 !py-3 inline-flex items-center justify-center gap-2`}>
               <Route className="w-4 h-4" /> {t('pkg.track')}
             </button>
-            <button onClick={reset} className={ghostBtn}>{t('pkg.sendAnother')}</button>
+            <button onClick={reset} className={`${ghostBtn} !py-3 inline-flex items-center gap-2`}>
+              <Plus className="w-4 h-4" /> {t('pkg.sendAnother')}
+            </button>
           </div>
         </div>
       </div>
@@ -184,77 +165,44 @@ export const SendParcelPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigat
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-28 animate-fade-up">
-      <h1 className="text-3xl font-black text-leaf-950 flex items-center gap-3">
-        <span className="w-11 h-11 rounded-2xl mabi-gradient-bg text-white flex items-center justify-center shadow"><Package className="w-6 h-6" /></span>
-        {t('pkg.title')}
+    <div className="max-w-xl mx-auto px-4 py-6 pb-28 animate-fade-up">
+      <h1 className="text-2xl font-black text-leaf-950 flex items-center gap-2">
+        <Package className="w-7 h-7 text-leaf-600" /> {t('pkg.title')}
+        <span className="text-sm font-bold text-slate-400">· {t('pkg.subtitle')}</span>
       </h1>
-      <p className="mt-2 text-slate-500">{t('pkg.subtitle')}</p>
 
-      <div className="mt-5 space-y-4">
-        <PointEditor
-          title={t('pkg.pickupPoint')} emoji="📦" gpsLabel={t('pkg.useGps')}
-          point={pickup} onChange={setPickup} onGps={() => fillGps(setPickup, pickup)}
-          labelLabel={t('pkg.label')} latLabel={t('pkg.lat')} lngLabel={t('pkg.lng')}
-        />
-        <PointEditor
-          title={t('pkg.dropoffPoint')} emoji="🎯" gpsLabel={t('pkg.useGps')}
-          point={dropoff} onChange={setDropoff} onGps={() => fillGps(setDropoff, dropoff)}
-          labelLabel={t('pkg.label')} latLabel={t('pkg.lat')} lngLabel={t('pkg.lng')}
-        />
+      <div className="mt-4 bg-white border border-leaf-100 rounded-3xl p-4 shadow-sm space-y-4">
+        <PointRow emoji="📦" placeholder={t('pkg.pickupPoint')} point={pickup} onChange={setPickup}
+          onGps={() => fillGps(setPickup, pickup)} latLabel={t('pkg.lat')} lngLabel={t('pkg.lng')} />
+        <PointRow emoji="🎯" placeholder={t('pkg.dropoffPoint')} point={dropoff} onChange={setDropoff}
+          onGps={() => fillGps(setDropoff, dropoff)} latLabel={t('pkg.lat')} lngLabel={t('pkg.lng')} />
 
-        {markers.length > 0 && <LiveMap markers={markers} height={300} />}
+        {markers.length > 0 && <LiveMap markers={markers} height={240} />}
 
-        <div className="bg-white border border-leaf-100 rounded-3xl p-5 shadow-sm">
-          <div className="grid sm:grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls}>{t('pkg.yourName')}</label>
-              <input className={fieldCls} value={senderName} onChange={e => setSenderName(e.target.value)} />
-            </div>
-            <div>
-              <label className={labelCls}>{t('pkg.yourPhone')}</label>
-              <input className={fieldCls} value={senderPhone} onChange={e => setSenderPhone(e.target.value)} placeholder="+243 810 000 000" />
-            </div>
-            <div>
-              <label className={labelCls}>{t('pkg.recipientName')}</label>
-              <input className={fieldCls} value={recipientName} onChange={e => setRecipientName(e.target.value)} />
-            </div>
-            <div>
-              <label className={labelCls}>{t('pkg.recipientPhone')}</label>
-              <input className={fieldCls} value={recipientPhone} onChange={e => setRecipientPhone(e.target.value)} placeholder="+243 810 000 000" />
-            </div>
-            <div className="sm:col-span-2">
-              <label className={labelCls}>{t('pkg.description')}</label>
-              <input className={fieldCls} value={description} onChange={e => setDescription(e.target.value)} placeholder="Documents, téléphone, pièces…" />
-            </div>
-            <div>
-              <label className={labelCls}>{t('pkg.weight')}</label>
-              <input className={fieldCls} type="number" min={0} step="0.5" value={weightKg} onChange={e => setWeightKg(e.target.value)} />
-            </div>
-            <div>
-              <label className={labelCls}>{t('pkg.declaredValue')}</label>
-              <input className={fieldCls} type="number" min={0} value={declaredValue} onChange={e => setDeclaredValue(e.target.value)} />
-            </div>
-            <div className="sm:col-span-2">
-              <label className={labelCls}>{t('pkg.payment')}</label>
-              <select className={fieldCls} value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}>
-                {PAYMENTS.map(pm => <option key={pm} value={pm}>{pm}</option>)}
-              </select>
-            </div>
-          </div>
+        <div className="grid grid-cols-2 gap-2">
+          <input className={fieldCls} value={senderName} placeholder={t('pkg.yourName')} onChange={e => setSenderName(e.target.value)} />
+          <input className={fieldCls} value={senderPhone} placeholder="+243…" inputMode="tel" onChange={e => setSenderPhone(e.target.value)} />
+          <input className={fieldCls} value={recipientName} placeholder={t('pkg.recipientName')} onChange={e => setRecipientName(e.target.value)} />
+          <input className={fieldCls} value={recipientPhone} placeholder="+243…" inputMode="tel" onChange={e => setRecipientPhone(e.target.value)} />
         </div>
 
-        <div className="rounded-2xl bg-leaf-50 border border-leaf-100 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-2 text-sm font-bold text-leaf-900">
-            <MapPin className="w-4 h-4 text-leaf-600" />
-            {t('pkg.distance')}: {formatDistance(distanceKm)}
-          </span>
-          <span className="text-sm font-black text-leaf-950">
-            {t('pkg.quote')}: ${fee.toFixed(2)}
-          </span>
+        <div className="flex gap-2">
+          <input className={`${fieldCls} flex-1`} value={description} placeholder={t('pkg.description')} onChange={e => setDescription(e.target.value)} />
+          <input className={`${fieldCls} !w-24`} type="number" min={0} step="0.5" value={weightKg} title={t('pkg.weight')}
+            onChange={e => setWeightKg(e.target.value)} />
+          <input className={`${fieldCls} !w-28`} type="number" min={0} value={declaredValue} placeholder={t('pkg.declaredValue')}
+            onChange={e => setDeclaredValue(e.target.value)} />
         </div>
 
-        <button onClick={() => void submit()} disabled={submitting} className={`${primaryBtn} w-full !py-3.5 text-base`}>
+        <select className={fieldCls} value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}>
+          {PAYMENTS.map(pm => <option key={pm} value={pm}>{pm}</option>)}
+        </select>
+
+        <p className="text-center font-black text-leaf-950 text-lg">
+          📍 {formatDistance(distanceKm)} · 💵 ${fee.toFixed(2)}
+        </p>
+
+        <button onClick={() => void submit()} disabled={submitting} className={`${primaryBtn} w-full !py-4 text-lg`}>
           {t('pkg.create')}
         </button>
       </div>
