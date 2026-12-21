@@ -1,0 +1,112 @@
+# MABI — Eat healthy, eat organic
+
+A complete business web app for **Mabi**: a verified organic food database and calorie tracker
+inspired by [MyNetDiary](https://www.mynetdiary.com/) — hero + feature story, staff-verified foods,
+fast logging, barcode lookup, macro & micronutrient tracking, water/weight/exercise, recipes,
+weekly meal planning with an auto grocery list, adaptive goals, accounts and an admin console.
+
+This is **not a demo**: every button, form and chart is wired to a real API with persistent storage.
+Register, log meals, weigh in, plan a week — log out and back in and everything is still there.
+
+---
+
+## Run it
+
+```bash
+cd mabi
+npm install
+npm run build      # builds client/dist
+npm start          # serves API + web app on http://localhost:5001
+```
+
+Development (hot reload, client on :3001 proxying the API on :5001):
+
+```bash
+npm start                 # terminal 1: API on :5001
+npm run dev:client        # terminal 2: Vite on :3001
+```
+
+## First administrator (one-time setup)
+
+On a fresh database there are **no accounts**. Open the app, go to **Log in**, and use the
+“First installation — create the Mabi administrator” button (or navigate to `#/admin-setup`).
+The setup page closes itself permanently once an admin exists. There are no public demo accounts.
+
+Everyone else can either **register** or tap **Continue as guest** for an instant persistent diary.
+
+## Test it
+
+```bash
+npm run test:api   # boots a throwaway server, runs 48 end-to-end API checks
+npx tsc --noEmit   # type check
+npm run build      # production build
+```
+
+## Pages
+
+| Route (hash) | What works there |
+|---|---|
+| `#/home` | Marketing home inspired by MyNetDiary: interactive diary preview, live database search, micronutrient explorer, goals teaser calculator, free-tier comparison table, pricing with real Plus checkout (pending → admin confirms), FAQ |
+| `#/foods` | Verified database: search, category chips, organic/verified/favorites filters, nutrient sorting, barcode lookup, add-custom-food form |
+| `#/food_detail/:slug` | Full nutrition facts (18 nutrients, %DV bars, per-serving/per-100g), portion calculator, add-to-diary, favorite, edit/delete own foods, similar foods |
+| `#/diary?date=YYYY-MM-DD` | Daily diary: calorie ring, macros, meal sections, add via search/barcode camera+manual/recent/favorites/quick entry, edit & delete entries, copy yesterday, day notes, water tracker, exercise log, daily weigh-in |
+| `#/recipes` + `#/recipe_detail/:slug` | Browse/search recipes, create & edit recipes from database ingredients with live macro calculation, log servings to diary, deep-link a recipe into the planner |
+| `#/planner` | Week grid (Mon–Sun × 4 meals): assign foods/recipes, log planned meals into the diary, auto grocery list with tick-off (saved per week), copy/print |
+| `#/progress` | 7/14/30/90-day analytics: streaks, averages, daily bar chart (calories/protein/water, tap a day to open it), SVG weight-trend line, micronutrient averages vs DV, recent-days table, CSV (Plus) + JSON export |
+| `#/goals` | Mifflin–St Jeor calculator: BMR, TDEE, calorie/macro/fibre/water targets, manual calorie override, dietary preferences — saved to your diary |
+| `#/profile` | Edit body/goal/preferences, plan & subscription status, my custom foods, my recipes, favorites, full JSON data export, account deletion |
+| `#/login`, `#/register` | Email/password auth (bcrypt + JWT), guest mode, optional body details at signup |
+| `#/admin` | Admin only: platform stats, verify/reject member foods, manage member roles/plans/status, confirm Mabi Plus payment orders |
+
+## Barcode scanner
+
+In the diary's **Add food → Barcode** tab: live camera scanning via the `BarcodeDetector` API where
+supported, with manual digit entry everywhere else (both hit the same lookup). Seeded test barcodes
+exist for core staples, e.g. avocado `6291041500001`, quinoa `6291041500049`, oats `6291041500056`.
+
+## Data & architecture
+
+```
+mabi/
+├── server/
+│   ├── index.js       Express API (auth, foods, diary, water, weight, exercise,
+│   │                  recipes, planner, stats, subscriptions, admin) + static client
+│   ├── db.js          Persistent JSON store (atomic writes), seeded on first run
+│   ├── seed.js        49 verified foods (18 nutrients/100g), 6 recipes, 12 exercises
+│   └── nutrients.js   Nutrient scaling + BMR/TDEE/target calculations
+├── client/
+│   ├── index.html, public/ (trimmed Mabi logo, favicon, food photos)
+│   └── src/           React 19 + TypeScript + Tailwind v4 + lucide-react
+│       ├── App.tsx            hash router + auth guard
+│       ├── lib/api.ts         typed API client
+│       ├── context/           Auth context (JWT in localStorage)
+│       ├── components/        Navbar/Footer/BottomNav, AddFoodModal (search/scan/recent/custom),
+│       │                      FoodFormModal, shared UI kit (rings, bars, toasts)
+│       └── pages/             Home, Foods, FoodDetail, Diary, Recipes, Planner,
+│                              Progress, Goals, Auth, Profile, Admin
+└── tests/smoke-test.mjs
+```
+
+- **Persistence:** `server/data/db.json` (git-ignored). Delete it to reseed factory data.
+  The store module (`db.js`) is the only place to swap later for Postgres/MySQL — route handlers
+  work on plain record arrays.
+- **Auth:** bcrypt password hashing, 30-day JWTs, admin bootstrap locked after first admin,
+  ownership checks on every mutating route (diary/water/weight/exercise/planner are per-user;
+  custom foods/recipes are owner-or-admin editable).
+- **Environment:** `PORT` (default `5001`), `MABI_JWT_SECRET` (set in production — a dev fallback
+  is used with a console warning).
+
+## Business notes
+
+- **Free vs Plus:** the diary core is free and ad-free. Plus ($4.99/mo listed) is sold as a real
+  order flow — checkout creates a *pending* order with an Mabi payment reference; an admin confirms
+  receipt (Mobile Money/bank transfer) in `#/admin`, which flips the member to Plus. No card is
+  charged automatically by this build; plug a gateway into `POST /api/subscription/checkout` to automate.
+- **Verified badge** means staff-checked against published composition tables. Member foods start
+  unverified and are queued in Admin for one-tap verification.
+- Nutrition values are guidance, not medical advice — the app says so in the footer and signup.
+
+## Housekeeping
+
+- The existing **Les Commissionaires** app in this repository is untouched; Mabi lives in `mabi/`
+  as a standalone product with its own server (5001), client build and tests.

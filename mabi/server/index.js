@@ -1,0 +1,1042 @@
+// Mabi API server — "eat healthy, eat organic"
+// Express API + static serving of the built React client.
+// Run:  node server/index.js        (PORT env, default 5001)
+
+import express from 'express';
+import cors from 'cors';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+
+import { loadDb, saveDb, uid, findById, publicUser } from './db.js';
+import {
+  NUTRIENT_KEYS, emptyNutrients, cleanNutrients, scaleNutrients, addNutrients,
+  round2, calculateGoals, MEALS, MEAL_LABELS, isValidDateStr, todayStr,
+  shiftDate, mondayOf, recipeNutrients
+} from './nutrients.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.PORT) || 5001;
+const JWT_SECRET = process.env.MABI_JWT_SECRET || 'mabi-dev-secret-change-in-production';
+if (!process.env.MABI_JWT_SECRET) {
+  console.warn('[mabi] WARNING: MABI_JWT_SECRET is not set — using a development secret. Set it in production.');
+}
+
+const db = loadDb();
+const app = express();
+app.set('trust proxy', 1);
+app.use(cors({ origin: '*', credentials: false }));
+app.use(express.json({ limit: '5mb' }));
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+const ok = (res, data = {}, status = 200) => res.status(status).json({ success: true, ...data });
+const bad = (res, error, status = 400) => res.status(status).json({ success: false, error });
+
+function signToken(user) {
+  return jwt.sign(
+    { sub: user.id, email: user.email, role: user.role },
+    JWT_SECRET,
+    { expiresIn: '30d' }
+  );
+}
+
+function authRequired(req, res, next) {
+  const header = req.get('authorization') || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token) return bad(res, 'Authentication required. Please log in.', 401);
+  try {
+    const payload = jwt.verify(token, JWT_SECRET);
+    const user = findById('users', payload.sub);
+    if (!user || user.isActive === false) return bad(res, 'Account not found or disabled.', 401);
+    req.user = user;
+    next();
+  } catch {
+    return bad(res, 'Session expired. Please log in again.', 401);
+  }
+}
+
+function optionalAuth(req, _res, next) {
+  const header = req.get('authorization') || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (token) {
+    try {
+      const payload = jwt.verify(token, JWT_SECRET);
+      const user = findById('users', payload.sub);
+      if (user && user.isActive !== false) req.user = user;
+    } catch { /* anonymous browsing is fine */ }
+  }
+  next();
+}
+
+const isAdminUser = u => !!u && (u.role === 'admin');
+function adminRequired(req, res, next) {
+  if (!isAdminUser(req.user)) return bad(res, 'Administrator access required.', 403);
+  next();
+}
+
+function userTargets(user) {
+  if (user?.targets) return user.targets;
+  return calculateGoals(user?.profile || {}).targets;
+}
+
+function dayEntries(userId, date) {
+  return db.diaryEntries.filter(e => e.userId === userId && e.date === date);
+}
+
+function totalsOf(entries) {
+  let t = emptyNutrients();
+  for (const e of entries) t = addNutrients(t, e.nutrients);
+  return t;
+}
+
+function daySummary(user, date) {
+  const entries = dayEntries(user.id, date)
+    .sort((a, b) => MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal) || new Date(a.createdAt) - new Date(b.createdAt));
+  const totals = totalsOf(entries);
+  const waterEntries = db.waterEntries.filter(w => w.userId === user.id && w.date === date);
+  const waterMl = waterEntries.reduce((s, w) => s + (w.amountMl || 0), 0);
+  const exerciseLogs = db.exerciseLogs.filter(x => x.userId === user.id && x.date === date);
+  const burned = Math.round(exerciseLogs.reduce((s, x) => s + (x.caloriesBurned || 0), 0));
+  const targets = userTargets(user);
+  const note = db.dayNotes.find(n => n.userId === user.id && n.date === date)?.note || '';
+  const remaining = {};
+  for (const k of ['calories', 'protein', 'carbs', 'fat', 'fiber']) {
+    remaining[k] = round2((targets[k] || 0) - (totals[k] || 0));
+  }
+  return {
+    date, entries, totals, remaining, targets, waterMl, waterEntries, burned, exerciseLogs, note,
+    meals: MEALS.map(m => ({ key: m, label: MEAL_LABELS[m], entries: entries.filter(e => e.meal === m), totals: totalsOf(entries.filter(e => e.meal === m)) }))
+  };
+}
+
+function foodView(food, user) {
+  if (!food) return null;
+  const fav = user ? db.favorites.some(f => f.userId === user.id && f.foodId === food.id) : false;
+  return { ...food, isFavorite: fav };
+}
+
+function recipeView(recipe) {
+  if (!recipe) return null;
+  const { ingredients, ...rest } = recipe;
+  return {
+    ...rest,
+    ingredients: (ingredients || []).map(i => ({
+      foodId: i.foodId, foodSlug: i.foodSlug, foodName: i.foodName, grams: i.grams
+    }))
+  };
+}
+
+function computeRecipeFields(ingredientsInput) {
+  // ingredientsInput: [{ foodId, grams }]
+  const ingredients = [];
+  let totalGrams = 0;
+  for (const ing of ingredientsInput || []) {
+    const food = findById('foods', ing.foodId) || db.foods.find(f => f.slug === ing.foodId);
+    const grams = Math.max(1, Number(ing.grams) || 0);
+    if (!food || !grams) continue;
+    ingredients.push({
+      foodId: food.id, foodSlug: food.slug, foodName: food.name, grams,
+      nutrientsPer100: food.nutrients
+    });
+    totalGrams += grams;
+  }
+  const totals = recipeNutrients(ingredients.map(i => ({ nutrientsPer100: i.nutrientsPer100, grams: i.grams })));
+  return { ingredients, totals, totalGrams };
+}
+
+function slugify(s) {
+  return String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'item';
+}
+
+function uniqueSlug(base) {
+  let slug = base;
+  let i = 2;
+  while (db.foods.some(f => f.slug === slug)) slug = `${base}-${i++}`;
+  return slug;
+}
+
+// ---------------------------------------------------------------------------
+// Health & public meta
+// ---------------------------------------------------------------------------
+app.get('/api/health', (_req, res) => ok(res, {
+  status: 'healthy', service: 'Mabi API', tagline: 'eat healthy, eat organic',
+  counts: { foods: db.foods.length, recipes: db.recipes.length, users: db.users.length },
+  timestamp: new Date().toISOString()
+}));
+
+app.get('/api/meta', (_req, res) => ok(res, {
+  categories: [...new Set(db.foods.map(f => f.category))].sort(),
+  nutrients: NUTRIENT_KEYS,
+  meals: MEALS.map(m => ({ key: m, label: MEAL_LABELS[m] })),
+  plans: [
+    { id: 'free', name: 'Mabi Free', priceUSD: 0, period: 'forever', features: ['Verified food database', 'Food diary with macros', 'Barcode lookup', 'Water & weight tracker', 'Recipes'] },
+    { id: 'plus', name: 'Mabi Plus', priceUSD: 4.99, period: 'per month', features: ['Everything in Free', 'Weekly meal planner & grocery list', 'Micronutrient insights & trends', 'CSV export of your history', 'Priority support'] }
+  ]
+}));
+
+// One-time admin bootstrap (only while no admin account exists)
+app.get('/api/auth/setup-status', (_req, res) => {
+  const admins = db.users.filter(u => u.role === 'admin').length;
+  ok(res, { needsAdmin: admins === 0, adminCount: admins });
+});
+app.post('/api/auth/setup-admin', (req, res) => {
+  if (db.users.some(u => u.role === 'admin')) return bad(res, 'An administrator account already exists. Log in instead.', 409);
+  const { name, email, password } = req.body || {};
+  if (!name || !email || !password) return bad(res, 'Name, email and password are required.');
+  if (String(password).length < 8) return bad(res, 'Password must be at least 8 characters.');
+  const normEmail = String(email).toLowerCase().trim();
+  if (db.users.some(u => u.email === normEmail)) return bad(res, 'An account with this email already exists.', 409);
+  const user = createUser({ name, email: normEmail, password, role: 'admin' });
+  saveDb(true);
+  return ok(res, { token: signToken(user), user: publicUser(user) }, 201);
+});
+
+function createUser({ name, email, password, role = 'user', profile = {} }) {
+  const cleanProfile = {
+    sex: profile.sex === 'female' ? 'female' : 'male',
+    age: Number(profile.age) > 0 ? Number(profile.age) : 30,
+    heightCm: Number(profile.heightCm) > 0 ? Number(profile.heightCm) : 170,
+    weightKg: Number(profile.weightKg) > 0 ? Number(profile.weightKg) : 70,
+    activity: profile.activity || 'moderate',
+    goal: profile.goal || 'maintain'
+  };
+  const user = {
+    id: uid(), name: String(name || 'Mabi member').trim(),
+    email: email.toLowerCase().trim(),
+    passwordHash: bcrypt.hashSync(String(password), 10),
+    role, isActive: true, plan: 'free',
+    profile: cleanProfile,
+    targets: calculateGoals(cleanProfile).targets,
+    dietaryPreferences: Array.isArray(profile.dietaryPreferences) ? profile.dietaryPreferences : [],
+    createdAt: new Date().toISOString()
+  };
+  db.users.push(user);
+  return user;
+}
+
+// ---------------------------------------------------------------------------
+// Auth
+// ---------------------------------------------------------------------------
+app.post('/api/auth/register', (req, res) => {
+  const { name, email, password } = req.body || {};
+  if (!name || !email || !password) return bad(res, 'Name, email and password are required.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad(res, 'Please enter a valid email address.');
+  if (String(password).length < 6) return bad(res, 'Password must be at least 6 characters.');
+  const normEmail = String(email).toLowerCase().trim();
+  if (db.users.some(u => u.email === normEmail)) return bad(res, 'An account with this email already exists. Try logging in.', 409);
+  const goalInput = pickProfile(req.body);
+  const user = createUser({ name, email: normEmail, password, profile: goalInput });
+  saveDb(true);
+  return ok(res, { token: signToken(user), user: publicUser(user) }, 201);
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const { email, password } = req.body || {};
+  if (!email || !password) return bad(res, 'Email and password are required.');
+  const user = db.users.find(u => u.email === String(email).toLowerCase().trim());
+  if (!user || !bcrypt.compareSync(String(password), user.passwordHash)) {
+    return bad(res, 'Invalid email or password.', 401);
+  }
+  if (user.isActive === false) return bad(res, 'This account has been disabled. Contact Mabi support.', 403);
+  return ok(res, { token: signToken(user), user: publicUser(user) });
+});
+
+// Continue without an email — creates a real anonymous account so the diary persists.
+app.post('/api/auth/guest', (req, res) => {
+  const stamp = Date.now().toString(36);
+  const email = `guest-${stamp}-${uid().slice(0, 8)}@mabi.local`;
+  const user = createUser({
+    name: (req.body?.name || 'Guest').toString().trim() || 'Guest',
+    email, password: uid() + uid(), role: 'guest', profile: pickProfile(req.body || {})
+  });
+  saveDb(true);
+  return ok(res, { token: signToken(user), user: publicUser(user) }, 201);
+});
+
+function pickProfile(body = {}) {
+  const p = {};
+  if (body.sex) p.sex = body.sex;
+  if (body.age !== undefined) p.age = body.age;
+  if (body.heightCm !== undefined) p.heightCm = body.heightCm;
+  if (body.height !== undefined) p.heightCm = body.height;
+  if (body.weightKg !== undefined) p.weightKg = body.weightKg;
+  if (body.weight !== undefined) p.weightKg = body.weight;
+  if (body.activity) p.activity = body.activity;
+  if (body.goal) p.goal = body.goal;
+  if (Array.isArray(body.dietaryPreferences)) p.dietaryPreferences = body.dietaryPreferences;
+  return p;
+}
+
+app.get('/api/auth/me', authRequired, (req, res) => ok(res, { user: publicUser(req.user) }));
+
+app.put('/api/auth/profile', authRequired, (req, res) => {
+  const u = req.user;
+  const changedProfile = pickProfile(req.body || {});
+  if (req.body.name) u.name = String(req.body.name).trim().slice(0, 80);
+  u.profile = { ...(u.profile || {}), ...changedProfile };
+  if (Array.isArray(req.body.dietaryPreferences)) u.dietaryPreferences = req.body.dietaryPreferences;
+  if (req.body.targetWeightKg !== undefined) u.profile.targetWeightKg = Number(req.body.targetWeightKg) || null;
+  // Recompute targets whenever body metrics change (or explicitly requested).
+  u.targets = calculateGoals(u.profile).targets;
+  if (req.body.targets && typeof req.body.targets === 'object' && !Object.keys(changedProfile).length) {
+    // Allow advanced manual targets from the goals page.
+    const t = u.targets;
+    for (const k of ['calories', 'protein', 'carbs', 'fat', 'fiber', 'waterMl']) {
+      const v = Number(req.body.targets[k]);
+      if (Number.isFinite(v) && v > 0) t[k] = Math.round(v);
+    }
+    u.targets = t;
+  }
+  saveDb(true);
+  return ok(res, { user: publicUser(u) });
+});
+
+app.delete('/api/auth/me', authRequired, (req, res) => {
+  const id = req.user.id;
+  db.users = db.users.filter(u => u.id !== id);
+  for (const c of ['diaryEntries', 'waterEntries', 'weightEntries', 'exerciseLogs', 'plannerItems', 'favorites', 'dayNotes', 'subscriptions']) {
+    db[c] = db[c].filter(r => r.userId !== id);
+  }
+  db.recipes = db.recipes.filter(r => !(r.ownerId === id));
+  db.foods = db.foods.filter(f => f.ownerId !== id);
+  saveDb(true);
+  return ok(res, { message: 'Account and all personal data deleted.' });
+});
+
+// ---------------------------------------------------------------------------
+// Goals calculator (public — used by the goals page before login too)
+// ---------------------------------------------------------------------------
+app.post('/api/goals/calculate', (req, res) => {
+  const result = calculateGoals(pickProfile(req.body || {}));
+  return ok(res, result);
+});
+
+// ---------------------------------------------------------------------------
+// Foods database
+// ---------------------------------------------------------------------------
+app.get('/api/foods', optionalAuth, (req, res) => {
+  const q = String(req.query.q || req.query.search || '').toLowerCase().trim();
+  const category = String(req.query.category || '').trim();
+  const tag = String(req.query.tag || '').trim();
+  const organic = req.query.organic === 'true';
+  const verifiedOnly = req.query.verified === 'true';
+  const mine = req.query.mine === 'true';
+  let list = db.foods.slice();
+
+  if (mine && req.user) list = list.filter(f => f.ownerId === req.user.id);
+  else if (!isAdminUser(req.user)) {
+    // Public visitors see verified foods + their own custom foods.
+    list = list.filter(f => f.verified || (req.user && f.ownerId === req.user.id));
+  }
+  if (q) list = list.filter(f =>
+    f.name.toLowerCase().includes(q) ||
+    (f.slug || '').includes(q) ||
+    (f.tags || []).some(t => t.includes(q)) ||
+    (f.barcode || '').includes(q)
+  );
+  if (category && category !== 'All') list = list.filter(f => f.category === category);
+  if (tag) list = list.filter(f => (f.tags || []).includes(tag));
+  if (organic) list = list.filter(f => f.isOrganic);
+  if (verifiedOnly) list = list.filter(f => f.verified);
+
+  const sort = String(req.query.sort || 'name');
+  if (NUTRIENT_KEYS.includes(sort)) list.sort((a, b) => (b.nutrients?.[sort] || 0) - (a.nutrients?.[sort] || 0));
+  else if (sort === 'calories-asc') list.sort((a, b) => (a.nutrients.calories || 0) - (b.nutrients.calories || 0));
+  else list.sort((a, b) => a.name.localeCompare(b.name));
+
+  const total = list.length;
+  const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 200));
+  const offset = Math.max(0, Number(req.query.offset) || 0);
+  const page = list.slice(offset, offset + limit).map(f => foodView(f, req.user));
+  return ok(res, { foods: page, total, categories: [...new Set(db.foods.map(f => f.category))].sort() });
+});
+
+app.get('/api/foods/barcode/:code', optionalAuth, (req, res) => {
+  const code = String(req.params.code).trim();
+  const food = db.foods.find(f => f.barcode === code && (f.verified || (req.user && (f.ownerId === req.user.id || isAdminUser(req.user)))));
+  if (!food) return bad(res, `No verified food found for barcode “${code}”. Check the digits, or add it as a custom food.`, 404);
+  return ok(res, { food: foodView(food, req.user) });
+});
+
+app.get('/api/foods/:id', optionalAuth, (req, res) => {
+  const food = findById('foods', req.params.id) || db.foods.find(f => f.slug === req.params.id);
+  if (!food) return bad(res, 'Food not found.', 404);
+  if (!food.verified && !(req.user && (food.ownerId === req.user.id || isAdminUser(req.user)))) {
+    return bad(res, 'Food not found.', 404);
+  }
+  return ok(res, { food: foodView(food, req.user) });
+});
+
+app.post('/api/foods', authRequired, (req, res) => {
+  const b = req.body || {};
+  const name = String(b.name || '').trim();
+  if (!name) return bad(res, 'Food name is required.');
+  const nutrients = cleanNutrients(b.nutrients || {});
+  if (!nutrients.calories && !nutrients.protein && !nutrients.carbs && !nutrients.fat) {
+    return bad(res, 'Enter at least the calories (and ideally macros) per 100 g.');
+  }
+  const food = {
+    id: uid(),
+    slug: uniqueSlug(slugify(b.slug || name)),
+    name: name.slice(0, 120),
+    category: String(b.category || 'Custom').slice(0, 60),
+    servingName: String(b.servingName || '100 g').slice(0, 60),
+    servingGrams: Math.max(1, Number(b.servingGrams) || 100),
+    barcode: b.barcode ? String(b.barcode).trim().slice(0, 32) : null,
+    isOrganic: !!b.isOrganic,
+    verified: isAdminUser(req.user) ? !!b.verified : false,
+    ownerId: req.user.id,
+    tags: Array.isArray(b.tags) ? b.tags.map(t => String(t).trim()).filter(Boolean).slice(0, 12) : [],
+    description: String(b.description || '').slice(0, 500),
+    nutrients,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+  db.foods.push(food);
+  saveDb(true);
+  return ok(res, { food: foodView(food, req.user) }, 201);
+});
+
+function updateFoodHandler(req, res) {
+  const food = findById('foods', req.params.id);
+  if (!food) return bad(res, 'Food not found.', 404);
+  if (food.ownerId !== req.user.id && !isAdminUser(req.user)) return bad(res, 'You can only edit your own custom foods.', 403);
+  const b = req.body || {};
+  if (b.name) food.name = String(b.name).trim().slice(0, 120);
+  if (b.category) food.category = String(b.category).slice(0, 60);
+  if (b.servingName) food.servingName = String(b.servingName).slice(0, 60);
+  if (b.servingGrams !== undefined) food.servingGrams = Math.max(1, Number(b.servingGrams) || 100);
+  if (b.barcode !== undefined) food.barcode = b.barcode ? String(b.barcode).trim().slice(0, 32) : null;
+  if (b.isOrganic !== undefined) food.isOrganic = !!b.isOrganic;
+  if (b.description !== undefined) food.description = String(b.description).slice(0, 500);
+  if (Array.isArray(b.tags)) food.tags = b.tags.map(t => String(t).trim()).filter(Boolean).slice(0, 12);
+  if (b.nutrients) food.nutrients = cleanNutrients(b.nutrients);
+  if (isAdminUser(req.user) && b.verified !== undefined) food.verified = !!b.verified;
+  food.updatedAt = new Date().toISOString();
+  saveDb(true);
+  return ok(res, { food: foodView(food, req.user) });
+}
+app.put('/api/foods/:id', authRequired, updateFoodHandler);
+app.patch('/api/foods/:id', authRequired, updateFoodHandler);
+
+app.delete('/api/foods/:id', authRequired, (req, res) => {
+  const food = findById('foods', req.params.id);
+  if (!food) return bad(res, 'Food not found.', 404);
+  if (food.ownerId !== req.user.id && !isAdminUser(req.user)) return bad(res, 'You can only delete your own custom foods.', 403);
+  db.foods = db.foods.filter(f => f.id !== food.id);
+  db.favorites = db.favorites.filter(f => f.foodId !== food.id);
+  saveDb(true);
+  return ok(res, { message: 'Food deleted.' });
+});
+
+// Favorites
+app.get('/api/favorites', authRequired, (req, res) => {
+  const favs = db.favorites.filter(f => f.userId === req.user.id);
+  const foods = favs.map(f => findById('foods', f.foodId)).filter(Boolean).map(f => foodView(f, req.user));
+  return ok(res, { foods, favoriteIds: favs.map(f => f.foodId) });
+});
+app.post('/api/favorites/toggle', authRequired, (req, res) => {
+  const { foodId } = req.body || {};
+  const food = findById('foods', foodId) || db.foods.find(f => f.slug === foodId);
+  if (!food) return bad(res, 'Food not found.', 404);
+  const idx = db.favorites.findIndex(f => f.userId === req.user.id && f.foodId === food.id);
+  let isFavorite;
+  if (idx >= 0) { db.favorites.splice(idx, 1); isFavorite = false; }
+  else { db.favorites.push({ userId: req.user.id, foodId: food.id }); isFavorite = true; }
+  saveDb(true);
+  return ok(res, { isFavorite, foodId: food.id });
+});
+
+// ---------------------------------------------------------------------------
+// Diary
+// ---------------------------------------------------------------------------
+app.get('/api/diary', authRequired, (req, res) => {
+  const date = isValidDateStr(req.query.date) ? req.query.date : todayStr();
+  return ok(res, { day: daySummary(req.user, date) });
+});
+
+app.post('/api/diary', authRequired, (req, res) => {
+  const b = req.body || {};
+  const date = isValidDateStr(b.date) ? b.date : todayStr();
+  const meal = MEALS.includes(b.meal) ? b.meal : 'breakfast';
+  let name = '', nutrientsPer100 = null, grams = 0, sourceType = 'food', foodId = null, recipeId = null, unitLabel = '';
+
+  if (b.recipeId) {
+    const recipe = findById('recipes', b.recipeId) || db.recipes.find(r => r.slug === b.recipeId);
+    if (!recipe) return bad(res, 'Recipe not found.', 404);
+    const servings = Math.max(0.1, Number(b.servings) || 1);
+    const totalGrams = (recipe.ingredients || []).reduce((s, i) => s + (i.grams || 0), 0) || 100;
+    grams = round2(servings * (totalGrams / Math.max(1, recipe.servings || 1)));
+    const per100 = {};
+    for (const k of NUTRIENT_KEYS) per100[k] = round2(((recipe.nutrientsTotal?.[k] || 0) / totalGrams) * 100);
+    nutrientsPer100 = per100;
+    name = `Recipe: ${recipe.name}`;
+    sourceType = 'recipe'; recipeId = recipe.id;
+    unitLabel = `${servings} serving${servings === 1 ? '' : 's'}`;
+  } else if (b.custom && typeof b.custom === 'object') {
+    name = String(b.custom.name || '').trim();
+    if (!name) return bad(res, 'Custom entry needs a name.');
+    nutrientsPer100 = cleanNutrients(b.custom.nutrients || {});
+    grams = Math.max(1, Number(b.grams) || Number(b.custom.grams) || 100);
+    sourceType = 'custom';
+    unitLabel = `${grams} g`;
+  } else {
+    const food = findById('foods', b.foodId) || (b.foodId ? db.foods.find(f => f.slug === b.foodId) : null);
+    if (!food) return bad(res, 'Choose a food from the database (or scan a barcode).', 404);
+    name = food.name;
+    nutrientsPer100 = food.nutrients;
+    grams = Math.max(1, Number(b.grams) || food.servingGrams || 100);
+    sourceType = 'food'; foodId = food.id;
+    unitLabel = `${grams} g`;
+  }
+
+  const entry = {
+    id: uid(), userId: req.user.id, date, meal, sourceType, foodId, recipeId,
+    name, grams: round2(grams), unitLabel,
+    nutrientsPer100, nutrients: scaleNutrients(nutrientsPer100, grams),
+    createdAt: new Date().toISOString()
+  };
+  db.diaryEntries.push(entry);
+  saveDb(true);
+  return ok(res, { entry, day: daySummary(req.user, date) }, 201);
+});
+
+// NOTE: must be registered before PUT /api/diary/:id or "note" is read as an id.
+app.put('/api/diary/note', authRequired, (req, res) => {
+  const { date, note } = req.body || {};
+  const d = isValidDateStr(date) ? date : todayStr();
+  let row = db.dayNotes.find(n => n.userId === req.user.id && n.date === d);
+  if (!row) { row = { userId: req.user.id, date: d, note: '' }; db.dayNotes.push(row); }
+  row.note = String(note || '').slice(0, 1000);
+  saveDb(true);
+  return ok(res, { note: row.note });
+});
+
+app.put('/api/diary/:id', authRequired, (req, res) => {
+  const entry = db.diaryEntries.find(e => e.id === req.params.id && e.userId === req.user.id);
+  if (!entry) return bad(res, 'Diary entry not found.', 404);
+  const b = req.body || {};
+  if (b.meal && MEALS.includes(b.meal)) entry.meal = b.meal;
+  if (isValidDateStr(b.date)) entry.date = b.date;
+  const grams = Math.max(1, Number(b.grams) || entry.grams);
+  entry.grams = round2(grams);
+  entry.unitLabel = `${entry.grams} g`;
+  entry.nutrients = scaleNutrients(entry.nutrientsPer100, entry.grams);
+  saveDb(true);
+  return ok(res, { entry, day: daySummary(req.user, entry.date) });
+});
+
+app.delete('/api/diary/:id', authRequired, (req, res) => {
+  const entry = db.diaryEntries.find(e => e.id === req.params.id && e.userId === req.user.id);
+  if (!entry) return bad(res, 'Diary entry not found.', 404);
+  db.diaryEntries = db.diaryEntries.filter(e => e.id !== entry.id);
+  saveDb(true);
+  return ok(res, { day: daySummary(req.user, entry.date), message: 'Entry removed.' });
+});
+
+app.post('/api/diary/copy-from', authRequired, (req, res) => {
+  const { fromDate, toDate, meal } = req.body || {};
+  if (!isValidDateStr(fromDate) || !isValidDateStr(toDate)) return bad(res, 'Both fromDate and toDate are required.');
+  const source = db.diaryEntries.filter(e => e.userId === req.user.id && e.date === fromDate && (!meal || e.meal === meal));
+  if (!source.length) return bad(res, `Nothing to copy: ${fromDate} has no entries.`, 404);
+  const copies = source.map(e => ({
+    ...e, id: uid(), date: toDate,
+    nutrients: { ...e.nutrients }, nutrientsPer100: { ...e.nutrientsPer100 },
+    createdAt: new Date().toISOString()
+  }));
+  db.diaryEntries.push(...copies);
+  saveDb(true);
+  return ok(res, { copied: copies.length, day: daySummary(req.user, toDate) }, 201);
+});
+
+app.get('/api/diary/recent', authRequired, (req, res) => {
+  const mine = db.diaryEntries
+    .filter(e => e.userId === req.user.id && e.sourceType === 'food' && e.foodId)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const seen = new Set();
+  const recent = [];
+  for (const e of mine) {
+    if (seen.has(e.foodId)) continue;
+    seen.add(e.foodId);
+    const food = findById('foods', e.foodId);
+    if (food) recent.push({ food: foodView(food, req.user), lastGrams: e.grams, lastDate: e.date });
+    if (recent.length >= 12) break;
+  }
+  return ok(res, { recent });
+});
+
+// ---------------------------------------------------------------------------
+// Water
+// ---------------------------------------------------------------------------
+app.get('/api/water', authRequired, (req, res) => {
+  const date = isValidDateStr(req.query.date) ? req.query.date : todayStr();
+  const entries = db.waterEntries.filter(w => w.userId === req.user.id && w.date === date)
+    .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+  const totalMl = entries.reduce((s, w) => s + w.amountMl, 0);
+  return ok(res, { date, entries, totalMl, goalMl: userTargets(req.user).waterMl || 2000 });
+});
+app.post('/api/water', authRequired, (req, res) => {
+  const date = isValidDateStr(req.body?.date) ? req.body.date : todayStr();
+  const amountMl = Math.round(Number(req.body?.amountMl) || 0);
+  if (!(amountMl >= 10 && amountMl <= 3000)) return bad(res, 'Enter an amount between 10 ml and 3000 ml.');
+  const entry = {
+    id: uid(), userId: req.user.id, date, amountMl,
+    label: String(req.body?.label || '').slice(0, 60),
+    createdAt: new Date().toISOString()
+  };
+  db.waterEntries.push(entry);
+  saveDb(true);
+  const entries = db.waterEntries.filter(w => w.userId === req.user.id && w.date === date);
+  return ok(res, { entry, totalMl: entries.reduce((s, w) => s + w.amountMl, 0), goalMl: userTargets(req.user).waterMl || 2000 }, 201);
+});
+app.delete('/api/water/:id', authRequired, (req, res) => {
+  const before = db.waterEntries.length;
+  db.waterEntries = db.waterEntries.filter(w => !(w.id === req.params.id && w.userId === req.user.id));
+  if (db.waterEntries.length === before) return bad(res, 'Water entry not found.', 404);
+  saveDb(true);
+  return ok(res, { message: 'Water entry removed.' });
+});
+
+// ---------------------------------------------------------------------------
+// Weight
+// ---------------------------------------------------------------------------
+app.get('/api/weight', authRequired, (req, res) => {
+  const entries = db.weightEntries.filter(w => w.userId === req.user.id).sort((a, b) => a.date.localeCompare(b.date));
+  return ok(res, { entries });
+});
+app.post('/api/weight', authRequired, (req, res) => {
+  const date = isValidDateStr(req.body?.date) ? req.body.date : todayStr();
+  const kg = round2(Number(req.body?.kg) || 0);
+  if (!(kg >= 20 && kg <= 400)) return bad(res, 'Enter a weight between 20 kg and 400 kg.');
+  let row = db.weightEntries.find(w => w.userId === req.user.id && w.date === date);
+  if (!row) {
+    row = { id: uid(), userId: req.user.id, date, kg, note: String(req.body?.note || '').slice(0, 200), createdAt: new Date().toISOString() };
+    db.weightEntries.push(row);
+  } else {
+    row.kg = kg;
+    if (req.body?.note !== undefined) row.note = String(req.body.note).slice(0, 200);
+  }
+  saveDb(true);
+  const entries = db.weightEntries.filter(w => w.userId === req.user.id).sort((a, b) => a.date.localeCompare(b.date));
+  return ok(res, { entry: row, entries }, 201);
+});
+app.put('/api/weight/:id', authRequired, (req, res) => {
+  const row = db.weightEntries.find(w => w.id === req.params.id && w.userId === req.user.id);
+  if (!row) return bad(res, 'Weight entry not found.', 404);
+  const kg = round2(Number(req.body?.kg) || row.kg);
+  if (!(kg >= 20 && kg <= 400)) return bad(res, 'Enter a weight between 20 kg and 400 kg.');
+  row.kg = kg;
+  if (isValidDateStr(req.body?.date)) row.date = req.body.date;
+  if (req.body?.note !== undefined) row.note = String(req.body.note).slice(0, 200);
+  saveDb(true);
+  return ok(res, { entry: row });
+});
+app.delete('/api/weight/:id', authRequired, (req, res) => {
+  db.weightEntries = db.weightEntries.filter(w => !(w.id === req.params.id && w.userId === req.user.id));
+  saveDb(true);
+  return ok(res, { message: 'Weight entry deleted.' });
+});
+
+// ---------------------------------------------------------------------------
+// Exercise
+// ---------------------------------------------------------------------------
+app.get('/api/exercises', (_req, res) => ok(res, { exercises: db.exercises }));
+
+app.get('/api/exercise-logs', authRequired, (req, res) => {
+  const date = isValidDateStr(req.query.date) ? req.query.date : todayStr();
+  const logs = db.exerciseLogs.filter(x => x.userId === req.user.id && x.date === date);
+  return ok(res, { date, logs, burned: Math.round(logs.reduce((s, x) => s + (x.caloriesBurned || 0), 0)) });
+});
+
+app.post('/api/exercise-logs', authRequired, (req, res) => {
+  const b = req.body || {};
+  const date = isValidDateStr(b.date) ? b.date : todayStr();
+  const minutes = Math.max(1, Math.min(600, Number(b.minutes) || 0));
+  if (!minutes) return bad(res, 'Enter the duration in minutes.');
+  let name = '', met = 0;
+  if (b.exerciseId) {
+    const ex = db.exercises.find(x => x.id === b.exerciseId);
+    if (!ex) return bad(res, 'Unknown exercise.', 404);
+    name = ex.name; met = ex.met;
+  } else {
+    name = String(b.name || 'Exercise').slice(0, 80);
+    met = Math.max(0.5, Math.min(20, Number(b.met) || 4));
+  }
+  const weightKg = Number(req.user.profile?.weightKg) || 70;
+  const caloriesBurned = Math.round(met * weightKg * (minutes / 60));
+  const log = {
+    id: uid(), userId: req.user.id, date, name, met, minutes, weightKgUsed: weightKg,
+    caloriesBurned, createdAt: new Date().toISOString()
+  };
+  db.exerciseLogs.push(log);
+  saveDb(true);
+  return ok(res, { log }, 201);
+});
+
+app.delete('/api/exercise-logs/:id', authRequired, (req, res) => {
+  db.exerciseLogs = db.exerciseLogs.filter(x => !(x.id === req.params.id && x.userId === req.user.id));
+  saveDb(true);
+  return ok(res, { message: 'Exercise log removed.' });
+});
+
+// ---------------------------------------------------------------------------
+// Recipes
+// ---------------------------------------------------------------------------
+app.get('/api/recipes', optionalAuth, (req, res) => {
+  const q = String(req.query.q || req.query.search || '').toLowerCase().trim();
+  const tag = String(req.query.tag || '').trim();
+  let list = db.recipes.slice();
+  if (!isAdminUser(req.user)) list = list.filter(r => !r.ownerId || r.ownerId === req.user?.id);
+  if (q) list = list.filter(r => r.name.toLowerCase().includes(q) || (r.tags || []).some(t => t.includes(q)));
+  if (tag) list = list.filter(r => (r.tags || []).includes(tag));
+  list.sort((a, b) => a.name.localeCompare(b.name));
+  return ok(res, { recipes: list.map(recipeView) });
+});
+
+app.get('/api/recipes/:id', optionalAuth, (req, res) => {
+  const recipe = findById('recipes', req.params.id) || db.recipes.find(r => r.slug === req.params.id);
+  if (!recipe) return bad(res, 'Recipe not found.', 404);
+  return ok(res, { recipe: recipeView(recipe) });
+});
+
+app.post('/api/recipes', authRequired, (req, res) => {
+  const b = req.body || {};
+  const name = String(b.name || '').trim();
+  if (!name) return bad(res, 'Recipe name is required.');
+  const { ingredients, totals, totalGrams } = computeRecipeFields(b.ingredients);
+  if (!ingredients.length) return bad(res, 'Add at least one ingredient from the food database.');
+  const servings = Math.max(1, Math.round(Number(b.servings) || 1));
+  const perServing = {};
+  for (const k of NUTRIENT_KEYS) perServing[k] = round2((totals[k] || 0) / servings);
+  const recipe = {
+    id: uid(), name: name.slice(0, 120), slug: slugify(name) + '-' + uid().slice(0, 6),
+    description: String(b.description || '').slice(0, 1000),
+    instructions: String(b.instructions || '').slice(0, 4000),
+    servings, timeMinutes: Math.max(1, Number(b.timeMinutes) || 20),
+    difficulty: ['Easy', 'Medium', 'Hard'].includes(b.difficulty) ? b.difficulty : 'Easy',
+    tags: Array.isArray(b.tags) ? b.tags.map(t => String(t).trim()).filter(Boolean).slice(0, 12) : [],
+    ownerId: req.user.id, ingredients,
+    nutrientsTotal: totals, nutrientsPerServing: perServing, totalGrams,
+    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+  };
+  db.recipes.push(recipe);
+  saveDb(true);
+  return ok(res, { recipe: recipeView(recipe) }, 201);
+});
+
+app.put('/api/recipes/:id', authRequired, (req, res) => {
+  const recipe = findById('recipes', req.params.id);
+  if (!recipe) return bad(res, 'Recipe not found.', 404);
+  if (recipe.ownerId !== req.user.id && !isAdminUser(req.user)) return bad(res, 'You can only edit your own recipes.', 403);
+  const b = req.body || {};
+  if (b.name) recipe.name = String(b.name).trim().slice(0, 120);
+  if (b.description !== undefined) recipe.description = String(b.description).slice(0, 1000);
+  if (b.instructions !== undefined) recipe.instructions = String(b.instructions).slice(0, 4000);
+  if (b.servings !== undefined) recipe.servings = Math.max(1, Math.round(Number(b.servings) || 1));
+  if (b.timeMinutes !== undefined) recipe.timeMinutes = Math.max(1, Number(b.timeMinutes) || 20);
+  if (b.difficulty) recipe.difficulty = ['Easy', 'Medium', 'Hard'].includes(b.difficulty) ? b.difficulty : recipe.difficulty;
+  if (Array.isArray(b.tags)) recipe.tags = b.tags.map(t => String(t).trim()).filter(Boolean).slice(0, 12);
+  if (Array.isArray(b.ingredients)) {
+    const { ingredients, totals, totalGrams } = computeRecipeFields(b.ingredients);
+    if (ingredients.length) {
+      recipe.ingredients = ingredients;
+      recipe.nutrientsTotal = totals;
+      recipe.totalGrams = totalGrams;
+    }
+  }
+  const perServing = {};
+  for (const k of NUTRIENT_KEYS) perServing[k] = round2((recipe.nutrientsTotal?.[k] || 0) / Math.max(1, recipe.servings));
+  recipe.nutrientsPerServing = perServing;
+  recipe.updatedAt = new Date().toISOString();
+  saveDb(true);
+  return ok(res, { recipe: recipeView(recipe) });
+});
+
+app.delete('/api/recipes/:id', authRequired, (req, res) => {
+  const recipe = findById('recipes', req.params.id);
+  if (!recipe) return bad(res, 'Recipe not found.', 404);
+  if (recipe.ownerId !== req.user.id && !isAdminUser(req.user)) return bad(res, 'You can only delete your own recipes.', 403);
+  db.recipes = db.recipes.filter(r => r.id !== recipe.id);
+  saveDb(true);
+  return ok(res, { message: 'Recipe deleted.' });
+});
+
+// ---------------------------------------------------------------------------
+// Meal planner + grocery list
+// ---------------------------------------------------------------------------
+function plannerItemView(item) { return { ...item }; }
+
+app.get('/api/planner', authRequired, (req, res) => {
+  const week = isValidDateStr(req.query.week) ? mondayOf(req.query.week) : mondayOf(todayStr());
+  const end = shiftDate(week, 7);
+  const items = db.plannerItems.filter(p => p.userId === req.user.id && p.date >= week && p.date < end);
+  return ok(res, { weekStart: week, items: items.map(plannerItemView) });
+});
+
+app.put('/api/planner', authRequired, (req, res) => {
+  const b = req.body || {};
+  const date = isValidDateStr(b.date) ? b.date : todayStr();
+  const meal = MEALS.includes(b.meal) ? b.meal : 'lunch';
+  const refType = b.refType === 'recipe' ? 'recipe' : 'food';
+  let item;
+  if (refType === 'recipe') {
+    const recipe = findById('recipes', b.refId) || db.recipes.find(r => r.slug === b.refId);
+    if (!recipe) return bad(res, 'Recipe not found.', 404);
+    item = {
+      refType, refId: recipe.id, name: recipe.name, grams: Math.round((recipe.totalGrams || 100) / Math.max(1, recipe.servings)),
+      nutrients: recipe.nutrientsPerServing,
+      groceryItems: (recipe.ingredients || []).map(i => ({
+        foodId: i.foodId, foodName: i.foodName,
+        grams: round2((i.grams || 0) / Math.max(1, recipe.servings))
+      }))
+    };
+  } else {
+    const food = findById('foods', b.refId) || db.foods.find(f => f.slug === b.refId);
+    if (!food) return bad(res, 'Food not found.', 404);
+    const grams = Math.max(1, Number(b.grams) || food.servingGrams || 100);
+    item = {
+      refType, refId: food.id, name: food.name, grams,
+      nutrients: scaleNutrients(food.nutrients, grams),
+      groceryItems: [{ foodId: food.id, foodName: food.name, grams }]
+    };
+  }
+  let row = db.plannerItems.find(p => p.userId === req.user.id && p.date === date && p.meal === meal);
+  if (!row) {
+    row = { id: uid(), userId: req.user.id, date, meal };
+    db.plannerItems.push(row);
+  }
+  Object.assign(row, item, { updatedAt: new Date().toISOString() });
+  saveDb(true);
+  return ok(res, { item: plannerItemView(row) });
+});
+
+app.delete('/api/planner', authRequired, (req, res) => {
+  const date = req.query.date || req.body?.date;
+  const meal = req.query.meal || req.body?.meal;
+  db.plannerItems = db.plannerItems.filter(p => !(p.userId === req.user.id && p.date === date && p.meal === meal));
+  saveDb(true);
+  return ok(res, { message: 'Planned meal cleared.' });
+});
+
+app.get('/api/planner/grocery', authRequired, (req, res) => {
+  const week = isValidDateStr(req.query.week) ? mondayOf(req.query.week) : mondayOf(todayStr());
+  const end = shiftDate(week, 7);
+  const items = db.plannerItems.filter(p => p.userId === req.user.id && p.date >= week && p.date < end);
+  const map = new Map();
+  for (const item of items) {
+    for (const g of item.groceryItems || []) {
+      const cur = map.get(g.foodId) || { foodId: g.foodId, foodName: g.foodName, grams: 0 };
+      cur.grams = round2(cur.grams + (g.grams || 0));
+      map.set(g.foodId, cur);
+    }
+  }
+  const grocery = [...map.values()].sort((a, b) => a.foodName.localeCompare(b.foodName));
+  return ok(res, { weekStart: week, grocery, plannedMeals: items.length });
+});
+
+// ---------------------------------------------------------------------------
+// Stats / progress
+// ---------------------------------------------------------------------------
+app.get('/api/stats/summary', authRequired, (req, res) => {
+  const days = Math.min(90, Math.max(1, Number(req.query.days) || 14));
+  const targets = userTargets(req.user);
+  const today = todayStr();
+  const series = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const date = shiftDate(today, -i);
+    const entries = dayEntries(req.user.id, date);
+    const totals = totalsOf(entries);
+    const waterMl = db.waterEntries.filter(w => w.userId === req.user.id && w.date === date).reduce((s, w) => s + w.amountMl, 0);
+    const weight = db.weightEntries.find(w => w.userId === req.user.id && w.date === date)?.kg ?? null;
+    const burned = Math.round(db.exerciseLogs.filter(x => x.userId === req.user.id && x.date === date).reduce((s, x) => s + (x.caloriesBurned || 0), 0));
+    series.push({ date, ...totals, waterMl, weightKg: weight, burned, logged: entries.length > 0 });
+  }
+
+  const loggedDays = series.filter(s => s.logged);
+  const avgCalories = loggedDays.length ? Math.round(loggedDays.reduce((s, d) => s + d.calories, 0) / loggedDays.length) : 0;
+  const onTargetDays = loggedDays.filter(d => targets.calories && Math.abs(d.calories - targets.calories) <= targets.calories * 0.15).length;
+
+  // Streak: consecutive logged days ending today (or yesterday if today empty so far).
+  let streak = 0;
+  for (let i = 0; i < 365; i++) {
+    const date = shiftDate(today, -i);
+    const has = db.diaryEntries.some(e => e.userId === req.user.id && e.date === date);
+    if (!has && i === 0) continue;
+    if (!has) break;
+    streak++;
+  }
+
+  const weights = db.weightEntries.filter(w => w.userId === req.user.id).sort((a, b) => a.date.localeCompare(b.date));
+  const latestWeight = weights.length ? weights[weights.length - 1] : null;
+  const oldestWeight = weights.length ? weights[0] : null;
+  const weightChange = latestWeight && oldestWeight && weights.length > 1
+    ? round2(latestWeight.kg - oldestWeight.kg) : null;
+
+  const nutrientTotals = emptyNutrients();
+  for (const d of loggedDays) for (const k of NUTRIENT_KEYS) nutrientTotals[k] = round2(nutrientTotals[k] + (d[k] || 0));
+
+  return ok(res, {
+    days, series, targets,
+    avgCalories, onTargetDays, loggedDays: loggedDays.length, streak,
+    latestWeight, weightChange, weights,
+    nutrientTotals,
+    totals: {
+      diaryEntries: db.diaryEntries.filter(e => e.userId === req.user.id).length,
+      recipes: db.recipes.filter(r => r.ownerId === req.user.id).length,
+      customFoods: db.foods.filter(f => f.ownerId === req.user.id).length
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Subscription (pending → admin confirms → active)
+// ---------------------------------------------------------------------------
+app.post('/api/subscription/checkout', authRequired, (req, res) => {
+  const plan = req.body?.plan === 'plus' ? 'plus' : 'free';
+  if (plan === 'free') {
+    req.user.plan = 'free';
+    saveDb(true);
+    return ok(res, { subscription: null, user: publicUser(req.user) });
+  }
+  let sub = db.subscriptions.find(s => s.userId === req.user.id && s.plan === 'plus' && s.status === 'pending');
+  if (!sub) {
+    sub = {
+      id: uid(), userId: req.user.id, userEmail: req.user.email, plan: 'plus',
+      amountUSD: 4.99, status: 'pending',
+      paymentMethod: String(req.body?.paymentMethod || 'Mobile Money / Bank transfer').slice(0, 80),
+      reference: String(req.body?.reference || '').slice(0, 120),
+      createdAt: new Date().toISOString()
+    };
+    db.subscriptions.push(sub);
+  }
+  saveDb(true);
+  return ok(res, { subscription: sub }, 201);
+});
+
+app.get('/api/subscription/me', authRequired, (req, res) => {
+  const subs = db.subscriptions.filter(s => s.userId === req.user.id).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  return ok(res, { subscription: subs[0] || null, plan: req.user.plan || 'free' });
+});
+
+// ---------------------------------------------------------------------------
+// Export (your data, as JSON — the client turns stats into CSV too)
+// ---------------------------------------------------------------------------
+app.get('/api/export', authRequired, (req, res) => {
+  const id = req.user.id;
+  const data = {
+    exportedAt: new Date().toISOString(),
+    user: publicUser(req.user),
+    diaryEntries: db.diaryEntries.filter(e => e.userId === id),
+    waterEntries: db.waterEntries.filter(w => w.userId === id),
+    weightEntries: db.weightEntries.filter(w => w.userId === id),
+    exerciseLogs: db.exerciseLogs.filter(x => x.userId === id),
+    favorites: db.favorites.filter(f => f.userId === id),
+    plannerItems: db.plannerItems.filter(p => p.userId === id),
+    recipes: db.recipes.filter(r => r.ownerId === id),
+    customFoods: db.foods.filter(f => f.ownerId === id)
+  };
+  res.setHeader('Content-Disposition', 'attachment; filename="mabi-export.json"');
+  return ok(res, { data });
+});
+
+// ---------------------------------------------------------------------------
+// Admin
+// ---------------------------------------------------------------------------
+app.get('/api/admin/stats', authRequired, adminRequired, (_req, res) => {
+  ok(res, {
+    users: db.users.length,
+    foods: db.foods.length,
+    pendingFoods: db.foods.filter(f => !f.verified).length,
+    recipes: db.recipes.length,
+    diaryEntries: db.diaryEntries.length,
+    pendingSubscriptions: db.subscriptions.filter(s => s.status === 'pending').length,
+    subscriptions: db.subscriptions.length
+  });
+});
+
+app.get('/api/admin/users', authRequired, adminRequired, (_req, res) => {
+  ok(res, { users: db.users.map(publicUser) });
+});
+
+app.patch('/api/admin/users/:id', authRequired, adminRequired, (req, res) => {
+  const user = findById('users', req.params.id);
+  if (!user) return bad(res, 'User not found.', 404);
+  const b = req.body || {};
+  if (b.role && ['user', 'admin', 'guest'].includes(b.role)) {
+    if (user.id === req.user.id && b.role !== 'admin') return bad(res, 'You cannot demote your own admin account.');
+    if (user.role === 'admin' && b.role !== 'admin' && db.users.filter(u => u.role === 'admin').length <= 1) {
+      return bad(res, 'Mabi must keep at least one administrator.');
+    }
+    user.role = b.role;
+  }
+  if (b.isActive !== undefined) {
+    if (user.id === req.user.id) return bad(res, 'You cannot disable your own account.');
+    user.isActive = !!b.isActive;
+  }
+  if (b.plan && ['free', 'plus'].includes(b.plan)) user.plan = b.plan;
+  saveDb(true);
+  return ok(res, { user: publicUser(user) });
+});
+
+app.get('/api/admin/subscriptions', authRequired, adminRequired, (_req, res) => {
+  const subs = db.subscriptions.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  ok(res, { subscriptions: subs });
+});
+
+app.patch('/api/admin/subscriptions/:id', authRequired, adminRequired, (req, res) => {
+  const sub = db.subscriptions.find(s => s.id === req.params.id);
+  if (!sub) return bad(res, 'Subscription order not found.', 404);
+  const status = String(req.body?.status || '');
+  if (!['active', 'pending', 'rejected'].includes(status)) return bad(res, 'Status must be active, pending or rejected.');
+  sub.status = status;
+  sub.updatedAt = new Date().toISOString();
+  const user = findById('users', sub.userId);
+  if (user) {
+    user.plan = status === 'active' ? 'plus' : 'free';
+    if (status === 'active') sub.endsAt = shiftDate(todayStr(), 30);
+  }
+  saveDb(true);
+  return ok(res, { subscription: sub });
+});
+
+// ---------------------------------------------------------------------------
+// Static client + SPA fallback
+// ---------------------------------------------------------------------------
+const clientDist = path.join(__dirname, '..', 'client', 'dist');
+if (fs.existsSync(path.join(clientDist, 'index.html'))) {
+  app.use(express.static(clientDist, {
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-store');
+    }
+  }));
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
+} else {
+  app.get('/', (_req, res) => res.json({
+    success: true, service: 'Mabi API', tagline: 'eat healthy, eat organic',
+    message: 'API is running. Build the client (npm run build) or run it in dev mode (npm run dev:client).',
+    health: '/api/health'
+  }));
+}
+
+app.use('/api', (_req, res) => bad(res, 'API route not found.', 404));
+// eslint-disable-next-line no-unused-vars
+app.use((err, _req, res, _next) => {
+  console.error('[mabi] Unhandled error:', err);
+  res.status(500).json({ success: false, error: 'Internal server error. Please try again.' });
+});
+
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`====================================================`);
+  console.log(`  MABI — eat healthy, eat organic`);
+  console.log(`  API + web app listening on http://0.0.0.0:${PORT}`);
+  console.log(`  Foods: ${db.foods.length} verified · Recipes: ${db.recipes.length} · Users: ${db.users.length}`);
+  console.log(`====================================================`);
+});

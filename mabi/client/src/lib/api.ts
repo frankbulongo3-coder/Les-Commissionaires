@@ -1,0 +1,255 @@
+// Mabi API client. All data flows through the real backend (/api/v1-style JSON API).
+
+export const TOKEN_KEY = 'mabi_token';
+
+export type Nutrients = Record<string, number>;
+
+export interface Food {
+  id: string;
+  slug: string;
+  name: string;
+  category: string;
+  servingName: string;
+  servingGrams: number;
+  barcode?: string | null;
+  isOrganic: boolean;
+  verified: boolean;
+  ownerId?: string | null;
+  tags: string[];
+  description?: string;
+  nutrients: Nutrients;
+  isFavorite?: boolean;
+}
+
+export interface Recipe {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  instructions: string;
+  servings: number;
+  timeMinutes: number;
+  difficulty: string;
+  tags: string[];
+  ownerId?: string | null;
+  totalGrams?: number;
+  nutrientsTotal: Nutrients;
+  nutrientsPerServing: Nutrients;
+  ingredients: { foodId: string; foodSlug?: string; foodName: string; grams: number }[];
+}
+
+export interface UserProfile {
+  id?: string;
+  name: string;
+  email: string;
+  role: string;
+  plan?: string;
+  isActive?: boolean;
+  profile?: {
+    sex?: string; age?: number; heightCm?: number; weightKg?: number;
+    activity?: string; goal?: string; targetWeightKg?: number | null;
+  };
+  targets?: { calories: number; protein: number; carbs: number; fat: number; fiber: number; waterMl: number };
+  dietaryPreferences?: string[];
+  createdAt?: string;
+}
+
+const getToken = () => localStorage.getItem(TOKEN_KEY);
+
+async function request(path: string, options: RequestInit = {}) {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', ...((options.headers as Record<string, string>) || {}) };
+  const token = getToken();
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(path, { ...options, headers });
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(`Server unavailable (HTTP ${res.status}). Please try again in a moment.`);
+  }
+  const data = await res.json();
+  if (!res.ok || data.success === false) {
+    throw new Error(data.error || `Request failed (HTTP ${res.status})`);
+  }
+  return data;
+}
+
+const body = (data: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(data) });
+
+export const api = {
+  health: () => request('/api/health'),
+  meta: () => request('/api/meta'),
+
+  auth: {
+    register: (data: Record<string, unknown>) => request('/api/auth/register', body(data)),
+    login: (data: Record<string, unknown>) => request('/api/auth/login', body(data)),
+    guest: (data: Record<string, unknown> = {}) => request('/api/auth/guest', body(data)),
+    me: () => request('/api/auth/me'),
+    updateProfile: (data: Record<string, unknown>) =>
+      request('/api/auth/profile', { method: 'PUT', body: JSON.stringify(data) }),
+    deleteAccount: () => request('/api/auth/me', { method: 'DELETE' }),
+    setupStatus: () => request('/api/auth/setup-status'),
+    setupAdmin: (data: Record<string, unknown>) => request('/api/auth/setup-admin', body(data))
+  },
+
+  goals: {
+    calculate: (data: Record<string, unknown>) => request('/api/goals/calculate', body(data))
+  },
+
+  foods: {
+    list: (params: Record<string, string> = {}) => {
+      const qs = new URLSearchParams(params).toString();
+      return request(`/api/foods${qs ? `?${qs}` : ''}`);
+    },
+    get: (id: string) => request(`/api/foods/${encodeURIComponent(id)}`),
+    byBarcode: (code: string) => request(`/api/foods/barcode/${encodeURIComponent(code.trim())}`),
+    create: (data: Record<string, unknown>) => request('/api/foods', body(data)),
+    update: (id: string, data: Record<string, unknown>) =>
+      request(`/api/foods/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    remove: (id: string) => request(`/api/foods/${id}`, { method: 'DELETE' })
+  },
+
+  favorites: {
+    list: () => request('/api/favorites'),
+    toggle: (foodId: string) => request('/api/favorites/toggle', body({ foodId }))
+  },
+
+  diary: {
+    day: (date: string) => request(`/api/diary?date=${date}`),
+    add: (data: Record<string, unknown>) => request('/api/diary', body(data)),
+    update: (id: string, data: Record<string, unknown>) =>
+      request(`/api/diary/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    remove: (id: string) => request(`/api/diary/${id}`, { method: 'DELETE' }),
+    copyFrom: (data: Record<string, unknown>) => request('/api/diary/copy-from', body(data)),
+    note: (data: Record<string, unknown>) =>
+      request('/api/diary/note', { method: 'PUT', body: JSON.stringify(data) }),
+    recent: () => request('/api/diary/recent')
+  },
+
+  water: {
+    day: (date: string) => request(`/api/water?date=${date}`),
+    add: (data: Record<string, unknown>) => request('/api/water', body(data)),
+    remove: (id: string) => request(`/api/water/${id}`, { method: 'DELETE' })
+  },
+
+  weight: {
+    list: () => request('/api/weight'),
+    add: (data: Record<string, unknown>) => request('/api/weight', body(data)),
+    update: (id: string, data: Record<string, unknown>) =>
+      request(`/api/weight/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    remove: (id: string) => request(`/api/weight/${id}`, { method: 'DELETE' })
+  },
+
+  exercise: {
+    catalog: () => request('/api/exercises'),
+    day: (date: string) => request(`/api/exercise-logs?date=${date}`),
+    add: (data: Record<string, unknown>) => request('/api/exercise-logs', body(data)),
+    remove: (id: string) => request(`/api/exercise-logs/${id}`, { method: 'DELETE' })
+  },
+
+  recipes: {
+    list: (params: Record<string, string> = {}) => {
+      const qs = new URLSearchParams(params).toString();
+      return request(`/api/recipes${qs ? `?${qs}` : ''}`);
+    },
+    get: (id: string) => request(`/api/recipes/${encodeURIComponent(id)}`),
+    create: (data: Record<string, unknown>) => request('/api/recipes', body(data)),
+    update: (id: string, data: Record<string, unknown>) =>
+      request(`/api/recipes/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    remove: (id: string) => request(`/api/recipes/${id}`, { method: 'DELETE' }),
+    logToDiary: (id: string, data: Record<string, unknown>) =>
+      request('/api/diary', body({ recipeId: id, ...data }))
+  },
+
+  planner: {
+    week: (week: string) => request(`/api/planner?week=${week}`),
+    set: (data: Record<string, unknown>) =>
+      request('/api/planner', { method: 'PUT', body: JSON.stringify(data) }),
+    clear: (date: string, meal: string) =>
+      request(`/api/planner?date=${date}&meal=${meal}`, { method: 'DELETE' }),
+    grocery: (week: string) => request(`/api/planner/grocery?week=${week}`)
+  },
+
+  stats: {
+    summary: (days = 14) => request(`/api/stats/summary?days=${days}`)
+  },
+
+  subscription: {
+    me: () => request('/api/subscription/me'),
+    checkout: (data: Record<string, unknown>) => request('/api/subscription/checkout', body(data))
+  },
+
+  exportData: () => request('/api/export'),
+
+  admin: {
+    stats: () => request('/api/admin/stats'),
+    users: () => request('/api/admin/users'),
+    updateUser: (id: string, data: Record<string, unknown>) =>
+      request(`/api/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    subscriptions: () => request('/api/admin/subscriptions'),
+    updateSubscription: (id: string, data: Record<string, unknown>) =>
+      request(`/api/admin/subscriptions/${id}`, { method: 'PATCH', body: JSON.stringify(data) })
+  }
+};
+
+// ---- shared helpers -------------------------------------------------------
+
+export const NUTRIENT_META: Record<string, { label: string; unit: string }> = {
+  calories: { label: 'Calories', unit: 'kcal' },
+  protein: { label: 'Protein', unit: 'g' },
+  carbs: { label: 'Carbohydrate', unit: 'g' },
+  fat: { label: 'Fat', unit: 'g' },
+  fiber: { label: 'Fiber', unit: 'g' },
+  sugar: { label: 'Sugars', unit: 'g' },
+  sodium: { label: 'Sodium', unit: 'mg' },
+  potassium: { label: 'Potassium', unit: 'mg' },
+  calcium: { label: 'Calcium', unit: 'mg' },
+  iron: { label: 'Iron', unit: 'mg' },
+  magnesium: { label: 'Magnesium', unit: 'mg' },
+  phosphorus: { label: 'Phosphorus', unit: 'mg' },
+  zinc: { label: 'Zinc', unit: 'mg' },
+  vitaminC: { label: 'Vitamin C', unit: 'mg' },
+  vitaminA: { label: 'Vitamin A', unit: 'mcg' },
+  vitaminD: { label: 'Vitamin D', unit: 'mcg' },
+  vitaminB12: { label: 'Vitamin B12', unit: 'mcg' },
+  folate: { label: 'Folate', unit: 'mcg' }
+};
+
+export const NUTRIENT_KEYS = Object.keys(NUTRIENT_META);
+
+export function scaleNutrients(per100: Nutrients, grams: number): Nutrients {
+  const out: Nutrients = {};
+  for (const k of NUTRIENT_KEYS) out[k] = Math.round(((per100?.[k] || 0) * grams) / 100 * 100) / 100;
+  return out;
+}
+
+export function fmt(n: number | undefined | null, digits = 0): string {
+  const v = Number(n) || 0;
+  return v.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+}
+
+export function todayStr(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function shiftDate(dateStr: string, deltaDays: number): string {
+  const d = new Date(dateStr + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return d.toISOString().slice(0, 10);
+}
+
+export function mondayOf(dateStr: string): string {
+  const d = new Date(dateStr + 'T12:00:00Z');
+  const day = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - day);
+  return d.toISOString().slice(0, 10);
+}
+
+export function prettyDate(dateStr: string): string {
+  return new Date(dateStr + 'T12:00:00').toLocaleDateString('en-GB', {
+    weekday: 'short', day: 'numeric', month: 'short'
+  });
+}
+
+export const MEALS = ['breakfast', 'lunch', 'dinner', 'snacks'] as const;
+export const MEAL_LABELS: Record<string, string> = {
+  breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snacks: 'Snacks'
+};

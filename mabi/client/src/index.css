@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme {
+  --color-leaf-50: #f2f9ec;
+  --color-leaf-100: #e0f0d2;
+  --color-leaf-200: #c3e3ab;
+  --color-leaf-300: #9bd07a;
+  --color-leaf-400: #74bb4e;
+  --color-leaf-500: #57a232;
+  --color-leaf-600: #3f8324;
+  --color-leaf-700: #32661f;
+  --color-leaf-800: #2a521e;
+  --color-leaf-900: #23451c;
+  --color-leaf-950: #0f260c;
+  --color-lime-brand: #8dc63f;
+  --color-forest: #0b3d2e;
+  --font-sans: ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #f6f8f3;
+  color: #1c2b1a;
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #c9d6bd; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #a9bf97; }
+
+@keyframes mabi-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes mabi-pop {
+  from { opacity: 0; transform: scale(0.96) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes mabi-toast {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-fade-up { animation: mabi-fade-up 0.55s ease both; }
+.animate-pop { animation: mabi-pop 0.22s ease both; }
+.animate-toast { animation: mabi-toast 0.25s ease both; }
+
+.mabi-gradient-text {
+  background: linear-gradient(92deg, #7cc24a 0%, #2e7d32 55%, #0b6e2f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.mabi-gradient-bg {
+  background: linear-gradient(120deg, #8dc63f 0%, #3f9e2c 45%, #157347 100%);
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
