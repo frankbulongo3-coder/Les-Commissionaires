@@ -4,6 +4,7 @@ import { api, type MarketOrder } from '../lib/api';
 import { useLang, type Lang } from '../i18n';
 import { useToast, Spinner, EmptyState, primaryBtn, ghostBtn, fieldCls, labelCls } from '../components/ui';
 import { LiveMap, type MapMarker, type MapRoute } from '../components/LiveMap';
+import { OfflineMapsPanel } from '../components/OfflineMapsPanel';
 import { coordsForCity } from '../lib/geoCoords';
 import { money } from './StorePage';
 import { prettyDate } from '../lib/api';
@@ -190,6 +191,9 @@ export const TrackOrderPage: React.FC<{ code?: string; phone?: string; onNavigat
 
             {/* Map */}
             <LiveMap markers={markers} routes={routes} height={440} />
+
+            {/* Offline maps — keep the map working without signal */}
+            <OfflineMapsPanel />
 
             {/* Timeline */}
             <div className="bg-white border border-leaf-100 rounded-3xl p-5 shadow-sm">

@@ -6,6 +6,7 @@ import { useToast, Spinner, EmptyState, primaryBtn, ghostBtn, fieldCls, labelCls
 import { coordsForCity } from '../lib/geoCoords';
 import { money } from './StorePage';
 import { statusChipClass } from './TrackOrderPage';
+import { OfflineMapsPanel } from '../components/OfflineMapsPanel';
 import type { NavigateFn } from '../components/Navbar';
 
 const RANK: Record<string, number> = {
@@ -191,6 +192,9 @@ export const CourierPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate: 
         </div>
         <button onClick={logout} className={`${ghostBtn}`}><LogOut className="w-4 h-4" /> {t('courier.logout')}</button>
       </div>
+
+      {/* Offline maps — download your city's tiles before heading out */}
+      <div className="mt-6"><OfflineMapsPanel /></div>
 
       {orders.length === 0 ? (
         <EmptyState icon={<Bike className="w-8 h-8" />} title={t('courier.noDeliveries')} text={courier.city} />

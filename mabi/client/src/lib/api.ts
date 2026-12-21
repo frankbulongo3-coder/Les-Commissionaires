@@ -145,9 +145,25 @@ async function courierRequest(path: string, options: RequestInit = {}) {
   return data;
 }
 
+export interface OfflineCityPack {
+  slug: string; name: string; center: [number, number];
+  bounds: { minLat: number; maxLat: number; minLng: number; maxLng: number };
+  tiles: number; sizeBytes: number;
+}
+
+export interface OfflineMapsManifest {
+  success?: boolean;
+  zooms: number[];
+  bundled: boolean;
+  generatedAt: string | null;
+  source?: string;
+  cities: OfflineCityPack[];
+}
+
 export const api = {
   health: () => request('/api/health'),
   meta: () => request('/api/meta'),
+  offlineMaps: () => request('/api/offline-maps'),
 
   auth: {
     register: (data: Record<string, unknown>) => request('/api/auth/register', body(data)),

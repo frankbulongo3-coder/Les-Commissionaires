@@ -226,6 +226,20 @@ async function main() {
   check('Haut-Katanga serves only Lubumbashi + Likasi', r.status === 200 && (r.data.cities || []).map(c => c.name).sort().join(',') === 'Likasi,Lubumbashi', JSON.stringify(r.data.cities));
   r = await req('POST', '/api/auth/register', { body: { name: 'Small Town', email: `small-${stamp}@mabi.local`, password: 'secret123', location: { provinceId: 'prov-15', cityId: 'city-drc-6134' } } });
   check('unsupported duplicate Beni entry → 400 (big cities only)', r.status === 400, JSON.stringify(r.data));
+  // ---- Offline map packs: manifest + service worker + city ZIP endpoint ----
+  r = await req('GET', '/api/offline-maps');
+  check('GET /api/offline-maps lists the 8 big cities', r.status === 200 && r.data.cities?.length === 8 && r.data.cities.some(c => c.slug === 'kinshasa'), JSON.stringify(r.data.cities?.map(c => c.slug)));
+  {
+    const swRes = await fetch(`${BASE}/sw.js`);
+    const swText = swRes.ok ? await swRes.text() : '';
+    check('service worker served at /sw.js', swRes.ok && swText.includes('mabi-tiles'), `HTTP ${swRes.status}`);
+    const kin = r.data.cities?.find(c => c.slug === 'kinshasa');
+    const zipRes = await fetch(`${BASE}/api/offline-maps/kinshasa.zip`);
+    check('city ZIP pack endpoint', kin && kin.tiles > 0
+      ? zipRes.status === 200 && (zipRes.headers.get('content-type') || '').includes('zip')
+      : zipRes.status === 404, `HTTP ${zipRes.status}`);
+    await zipRes.arrayBuffer().catch(() => {});
+  }
   // Foods filtered by province: regional + nationwide staples only
   r = await req('GET', '/api/foods?province=Kinshasa&limit=100');
   const kinFoods = r.data.foods || [];

@@ -66,8 +66,15 @@ so extracting it in cPanel puts everything in the right place:
 - **Rebuilding the client after changes:** run `npm run build` in the app
   folder (Terminal in cPanel, or *Run NPM Command* in Setup Node.js App), then
   **Restart** the app.
-- **Languages:** FR/EN toggle in the navbar. **DRC geography:** all 26
-  provinces → villes → communes are built in (location cascade + province
-  food filter).
+- **Languages:** FR/EN toggle in the navbar. **DRC geography:** the 8 big
+  cities (Kinshasa, Lubumbashi, Likasi, Kolwezi, Goma, Beni, Bukavu, Bunia)
+  → communes are built in (location cascade + province food filter).
+- **Offline maps:** in the app, couriers/customers can download each city's
+  map tiles (*Offline maps* panel) — tracking then works without signal.
+  To bundle the tile packs on the server itself, run
+  `npm run tiles:download` once (needs internet access to
+  tile.openstreetmap.org), then serve `/offline-tiles/…` — the included
+  `.htaccess` already proxies it to the Node app, and
+  `GET /api/offline-maps` lists the packs.
 - **Logs:** *Setup Node.js App* → application → **View logs** if anything fails;
   check `MABI_JWT_SECRET` is set and Node ≥ 18.

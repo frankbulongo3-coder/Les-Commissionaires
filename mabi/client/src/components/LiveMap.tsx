@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { DRC_CENTER } from '../lib/geoCoords';
+import { CITY_TILE_BOXES } from '../lib/cityTiles';
 
 export interface MapMarker {
   id: string;
@@ -47,6 +48,20 @@ export const LiveMap: React.FC<LiveMapProps> = ({
       maxZoom: 19,
       attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>'
     }).addTo(map);
+    // Offline tile packs (per big city — see OfflineMapsPanel). Bounded to each
+    // city and pinned to zooms 11–14; served from the browser cache by the
+    // service worker when offline, from the server or OSM when online. Where a
+    // tile is missing, the online OSM layer underneath shows through.
+    for (const box of CITY_TILE_BOXES) {
+      const b: [[number, number], [number, number]] = [
+        [box.center[0] - box.halfLat, box.center[1] - box.halfLon],
+        [box.center[0] + box.halfLat, box.center[1] + box.halfLon]
+      ];
+      L.tileLayer(`offline-tiles/${box.slug}/{z}/{x}/{y}.png`, {
+        minNativeZoom: 11, maxNativeZoom: 14, bounds: L.latLngBounds(b),
+        attribution: '© OpenStreetMap contributors'
+      }).addTo(map);
+    }
     layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
     // Leaflet sometimes needs a size refresh once the container is laid out.
@@ -104,7 +119,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({
     <div
       ref={elRef}
       className={`w-full rounded-3xl overflow-hidden border border-leaf-200 shadow-sm ${className}`}
-      style={{ height, zIndex: 0 }}
+      style={{ height, zIndex: 0, backgroundColor: '#e8efe3' }}
     />
   );
 };

@@ -12,7 +12,8 @@
     "build": "vite build --config vite.config.ts",
     "preview": "node server/index.js",
     "test:api": "node tests/smoke-test.mjs",
-    "test:supabase": "node tests/supabase-test.mjs"
+    "test:supabase": "node tests/supabase-test.mjs",
+    "tiles:download": "node scripts/download-map-tiles.mjs"
   },
   "dependencies": {
     "@types/leaflet": "^1.9.23",

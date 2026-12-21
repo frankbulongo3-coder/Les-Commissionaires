@@ -74,6 +74,15 @@ npm run build      # production build
   file (26 provinces, 179 villes, 1,044 communes) is kept, but the API serves **only the big
   cities** — 6 provinces, 8 villes (Kinshasa, Lubumbashi, Likasi, Kolwezi, Goma, Beni, Bukavu,
   Bunia), 49 communes — so registration, checkout and delivery stay focused on large towns.
+- **Offline maps** (8 big cities, zoom 11–14): couriers and customers download a city's
+  OpenStreetMap tiles in the app (*Offline maps* panel on the courier and order-tracking
+  pages); a service worker (`client/public/sw.js`) then serves the tiles — and the app shell —
+  with no signal, so live tracking keeps working outside coverage. Where tiles are not
+  downloaded yet, maps fall back to online OSM and positions still draw. Admins can also
+  bundle the packs on the server with `npm run tiles:download` (writes `offline-tiles/<city>/…`
+  + `manifest.json`); the API then serves them at `/offline-tiles/…`, lists them at
+  `GET /api/offline-maps`, and offers each pack as a ZIP at `GET /api/offline-maps/<city>.zip`
+  (also usable in OSMAnd/Locus). Tiles © OpenStreetMap contributors.
 - **API:** `GET /api/geography/provinces`, `/cities?provinceId=…`, `/communes?cityId=…` (400 with a
   bilingual message when `cityId` is missing), `/search?q=…`. The server resolves and validates
   locations (`resolveLocation`) — a ville must belong to its province, a commune to its ville.

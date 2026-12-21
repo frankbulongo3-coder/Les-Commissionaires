@@ -8,3 +8,11 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>
 );
+
+// Offline support: cache the app shell + map tiles so delivery tracking
+// keeps working where there is no signal (see OfflineMapsPanel).
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => { /* offline maps are optional */ });
+  });
+}
