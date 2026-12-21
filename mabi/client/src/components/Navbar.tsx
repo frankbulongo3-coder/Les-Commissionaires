@@ -250,6 +250,42 @@ export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => 
     ['market', t('footer.market')],
     ['parcel', t('pkg.title')]
   ];
+  const partners: { name: string; mark: React.ReactNode }[] = [
+    {
+      name: 'M-Pesa',
+      mark: (
+        <span className="text-base font-black italic leading-none tracking-tight">
+          <span className="text-red-600">M-</span><span className="text-emerald-600">PESA</span>
+        </span>
+      )
+    },
+    {
+      name: 'Orange Money',
+      mark: (
+        <span className="flex items-center gap-1">
+          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-orange-500 text-sm font-black text-white">O</span>
+          <span className="text-sm font-black leading-none text-orange-600">money</span>
+        </span>
+      )
+    },
+    {
+      name: 'Airtel Money',
+      mark: <span className="text-base font-black lowercase leading-none text-red-600">airtel</span>
+    },
+    {
+      name: 'Visa',
+      mark: <span className="text-lg font-black italic leading-none tracking-tight text-blue-700">VISA</span>
+    },
+    {
+      name: 'Mastercard',
+      mark: (
+        <svg viewBox="0 0 36 22" className="h-6 w-9" aria-hidden="true" focusable="false">
+          <circle cx="13" cy="11" r="9" fill="#EB001B" />
+          <circle cx="23" cy="11" r="9" fill="#F79E1B" fillOpacity="0.9" />
+        </svg>
+      )
+    }
+  ];
   return (
     <footer className="border-t border-leaf-100 bg-white/95 pb-[4.25rem] text-slate-500 lg:pb-0">
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
@@ -259,6 +295,19 @@ export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => 
             <button key={tab} onClick={() => onNavigate(tab)} className="transition hover:text-leaf-800">{label}</button>
           ))}
         </nav>
+      </div>
+      <div className="border-t border-leaf-50/90">
+        <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-4 py-4 sm:px-6 lg:px-8">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-slate-400">{t('footer.partners')}</p>
+          <div className="flex flex-wrap items-start justify-center gap-x-4 gap-y-3">
+            {partners.map(p => (
+              <figure key={p.name} className="flex flex-col items-center gap-1.5">
+                <span className="flex h-10 min-w-[84px] items-center justify-center rounded-xl border border-slate-200 bg-white px-3 shadow-sm" title={p.name}>{p.mark}</span>
+                <figcaption className="text-[11px] font-bold text-slate-500">{p.name}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
       </div>
       <div className="border-t border-leaf-50/90">
         <p className="mx-auto max-w-7xl px-4 py-3 text-center text-[11px] leading-relaxed text-slate-400 sm:px-6 lg:px-8">{t('footer.disclaimer')}</p>
