@@ -285,7 +285,7 @@ export const PlannerPage: React.FC<{ onNavigate: NavigateFn; initialRecipe?: str
             ))}
             {!pickerBusy && pickerTab === 'recipe' && pickerRecipes.map(r => (
               <button key={r.id} onClick={() => void assign('recipe', r.id)} className="w-full flex items-center gap-3 text-left p-3 rounded-2xl border border-leaf-100 hover:border-leaf-400 hover:bg-leaf-50 transition">
-                <img src="/buddha-bowl.jpg" alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
+                <img src="buddha-bowl.jpg" alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
                 <span className="flex-1 min-w-0">
                   <span className="block text-sm font-bold text-leaf-950 truncate">{r.name}</span>
                   <span className="block text-[11px] text-slate-400">{fmt(r.nutrientsPerServing?.calories)} kcal / {t('planner.servingLow')} · {r.timeMinutes} min</span>

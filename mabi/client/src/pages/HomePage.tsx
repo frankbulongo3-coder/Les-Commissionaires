@@ -190,7 +190,7 @@ export const HomePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) =
                   {heroFoods.length === 0 && <p className="text-sm text-slate-400 text-center py-4">{t('home.loadingFoods')}</p>}
                   {heroFoods.map(f => (
                     <div key={f.id} className="flex items-center gap-3 bg-white border border-leaf-100 rounded-2xl px-3 py-2.5">
-                      <img src="/buddha-bowl.jpg" alt="" className="w-10 h-10 rounded-xl object-cover shrink-0 hidden" />
+                      <img src="buddha-bowl.jpg" alt="" className="w-10 h-10 rounded-xl object-cover shrink-0 hidden" />
                       <div className="flex-1 min-w-0">
                         <p className="text-[13px] font-bold text-leaf-950 truncate">{f.name}</p>
                         <p className="text-[11px] text-slate-400">{fmt(f.nutrients.calories)} kcal / 100 g</p>
@@ -217,7 +217,7 @@ export const HomePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) =
               </div>
             </div>
             <div className="absolute -bottom-4 -left-4 sm:-left-10 bg-white rounded-2xl shadow-xl border border-leaf-100 px-4 py-3 flex items-center gap-3 rotate-[-2deg]">
-              <img src="/buddha-bowl.jpg" alt="Organic buddha bowl" className="w-11 h-11 rounded-xl object-cover" />
+              <img src="buddha-bowl.jpg" alt="Organic buddha bowl" className="w-11 h-11 rounded-xl object-cover" />
               <div>
                 <p className="text-xs font-extrabold text-leaf-950">Quinoa Buddha Bowl</p>
                 <p className="text-[11px] font-semibold text-leaf-600">{t('home.buddhaRecipe')}</p>
@@ -288,7 +288,7 @@ export const HomePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) =
           </button>
         </div>
         <div className="relative">
-          <img src="/market.jpg" alt="Fresh organic vegetables at a market" className="rounded-[28px] w-full h-[420px] object-cover shadow-xl" />
+          <img src="market.jpg" alt="Fresh organic vegetables at a market" className="rounded-[28px] w-full h-[420px] object-cover shadow-xl" />
           <div className="absolute bottom-4 left-4 right-4 sm:right-auto bg-white/95 backdrop-blur rounded-2xl shadow-lg px-4 py-3 flex items-center gap-3">
             <BadgeCheck className="w-8 h-8 text-leaf-600 shrink-0" />
             <div>
@@ -557,9 +557,9 @@ export const HomePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) =
       {/* ================= CTA ================= */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
         <div className="relative overflow-hidden rounded-[32px] mabi-gradient-bg text-white px-6 py-14 sm:p-14 text-center shadow-xl">
-          <img src="/buddha-bowl.jpg" alt="" className="absolute -right-10 -top-10 w-64 h-64 object-cover rounded-full opacity-25 rotate-12 hidden md:block" />
+          <img src="buddha-bowl.jpg" alt="" className="absolute -right-10 -top-10 w-64 h-64 object-cover rounded-full opacity-25 rotate-12 hidden md:block" />
           <div className="relative max-w-2xl mx-auto">
-            <img src="/logo.png" alt="Mabi" className="h-14 w-auto mx-auto bg-white rounded-2xl px-3 py-1.5 object-contain" />
+            <img src="logo.png" alt="Mabi" className="h-14 w-auto mx-auto bg-white rounded-2xl px-3 py-1.5 object-contain" />
             <h2 className="mt-5 text-3xl sm:text-4xl font-black">{t('home.ctaTitle')}</h2>
             <p className="mt-3 text-white/85">{t('home.ctaText')}</p>
             <div className="mt-7 flex flex-wrap justify-center gap-3">

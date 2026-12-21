@@ -19,7 +19,7 @@ const RecipeCard: React.FC<{ recipe: Recipe; onOpen: () => void }> = ({ recipe, 
   return (
   <button onClick={onOpen} className="text-left bg-white border border-leaf-100 hover:border-leaf-300 rounded-[24px] overflow-hidden transition hover:shadow-lg hover:-translate-y-0.5 group">
     <div className="relative h-36 overflow-hidden">
-      <img src="/buddha-bowl.jpg" alt="" className="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+      <img src="buddha-bowl.jpg" alt="" className="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
       <div className="absolute inset-0 bg-gradient-to-t from-leaf-950/55 to-transparent" />
       <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-2">
         <h3 className="text-white font-extrabold leading-snug line-clamp-2 drop-shadow">{recipe.name}</h3>
@@ -338,7 +338,7 @@ export const RecipeDetailPage: React.FC<{ recipeId: string; onNavigate: Navigate
       <div className="mt-5 grid lg:grid-cols-[1fr_380px] gap-6 items-start">
         <div>
           <div className="relative rounded-[28px] overflow-hidden shadow-lg">
-            <img src="/buddha-bowl.jpg" alt={recipe.name} className="w-full h-64 sm:h-80 object-cover" />
+            <img src="buddha-bowl.jpg" alt={recipe.name} className="w-full h-64 sm:h-80 object-cover" />
             <div className="absolute inset-0 bg-gradient-to-t from-leaf-950/80 via-leaf-950/20 to-transparent" />
             <div className="absolute bottom-0 inset-x-0 p-6">
               <h1 className="text-2xl sm:text-3xl font-black text-white leading-tight">{recipe.name}</h1>

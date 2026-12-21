@@ -19,7 +19,7 @@ const LINKS: { tab: string; labelKey: string; icon: React.ReactNode }[] = [
 
 export const Logo: React.FC<{ onClick: () => void; light?: boolean }> = ({ onClick }) => (
   <button onClick={onClick} className="flex items-center shrink-0" aria-label="Mabi home">
-    <img src="/logo.png" alt="Mabi — eat healthy, eat organic" className="h-10 sm:h-11 w-auto object-contain" />
+    <img src="logo.png" alt="Mabi — eat healthy, eat organic" className="h-10 sm:h-11 w-auto object-contain" />
   </button>
 );
 
@@ -222,7 +222,7 @@ export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => 
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid gap-10 md:grid-cols-4">
       <div className="md:col-span-2">
         <div className="bg-white rounded-2xl inline-flex px-3 py-2">
-          <img src="/logo.png" alt="Mabi" className="h-11 w-auto object-contain" />
+          <img src="logo.png" alt="Mabi" className="h-11 w-auto object-contain" />
         </div>
         <p className="mt-4 text-sm text-leaf-200/80 max-w-sm leading-relaxed">
           {t('footer.text')}

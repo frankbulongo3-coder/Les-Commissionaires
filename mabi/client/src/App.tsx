@@ -163,7 +163,7 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { 
       return (
         <div className="min-h-screen flex items-center justify-center bg-[#f6f8f3] px-4">
           <div className="max-w-md w-full bg-white border border-leaf-100 rounded-3xl p-8 text-center shadow-lg">
-            <img src="/logo.png" alt="Mabi" className="h-12 w-auto mx-auto object-contain" />
+            <img src="logo.png" alt="Mabi" className="h-12 w-auto mx-auto object-contain" />
             <h1 className="mt-4 text-xl font-black text-leaf-950">{fr ? 'Quelque chose a fané un instant' : 'Something wilted for a moment'}</h1>
             <p className="mt-2 text-sm text-slate-500">{fr ? 'La page a rencontré un souci d’affichage. Vos données du journal sont en sécurité sur le serveur — rechargez simplement pour continuer.' : 'The page hit a snag displaying. Your saved diary data is safe on the server — just reload to continue.'}</p>
             <button onClick={() => window.location.reload()} className="mt-5 mabi-gradient-bg text-white font-extrabold px-5 py-3 rounded-xl">{fr ? 'Recharger Mabi' : 'Reload Mabi'}</button>

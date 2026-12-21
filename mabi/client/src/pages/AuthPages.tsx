@@ -13,10 +13,10 @@ const Shell: React.FC<{ title: string; subtitle: string; children: React.ReactNo
   return (
   <div className="min-h-[calc(100vh-4rem)] grid lg:grid-cols-2 animate-fade-up">
     <div className="hidden lg:block relative overflow-hidden">
-      <img src="/market.jpg" alt="Fresh organic produce" className="absolute inset-0 w-full h-full object-cover" />
+      <img src="market.jpg" alt="Fresh organic produce" className="absolute inset-0 w-full h-full object-cover" />
       <div className="absolute inset-0 bg-gradient-to-t from-leaf-950/85 via-leaf-950/30 to-transparent" />
       <div className="absolute bottom-0 p-10 text-white max-w-lg">
-        <img src="/logo.png" alt="Mabi" className="h-14 w-auto bg-white rounded-2xl px-3 py-1.5 object-contain" />
+        <img src="logo.png" alt="Mabi" className="h-14 w-auto bg-white rounded-2xl px-3 py-1.5 object-contain" />
         <p className="mt-5 text-2xl font-black leading-snug">{t('auth.shellTitle')}</p>
         <p className="mt-2 text-sm text-white/75 leading-relaxed">{t('auth.shellSub')}</p>
       </div>
@@ -24,7 +24,7 @@ const Shell: React.FC<{ title: string; subtitle: string; children: React.ReactNo
     <div className="flex items-center justify-center px-4 py-10 bg-[#f6f8f3]">
       <div className="w-full max-w-md">
         <div className="lg:hidden flex justify-center mb-6">
-          <img src="/logo.png" alt="Mabi" className="h-14 w-auto object-contain" />
+          <img src="logo.png" alt="Mabi" className="h-14 w-auto object-contain" />
         </div>
         <h1 className="text-3xl font-black text-leaf-950">{title}</h1>
         <p className="text-sm text-slate-500 mt-1.5">{subtitle}</p>

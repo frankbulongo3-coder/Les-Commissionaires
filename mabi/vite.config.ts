@@ -5,6 +5,9 @@ import tailwindcss from '@tailwindcss/vite';
 // Dev: client runs on 3001 and proxies API calls to the Mabi server (5001).
 // Production: `npm run build` outputs client/dist, which the server serves.
 export default defineConfig({
+  // Relative base: the built index.html + assets work when uploaded to a
+  // cPanel public_html root OR any subfolder (no absolute /assets paths).
+  base: './',
   root: 'client',
   plugins: [react(), tailwindcss()],
   build: {
