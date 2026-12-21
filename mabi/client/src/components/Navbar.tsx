@@ -250,50 +250,12 @@ export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => 
     ['market', t('footer.market')],
     ['parcel', t('pkg.title')]
   ];
-  const partners: { name: string; mark: React.ReactNode }[] = [
-    {
-      name: 'M-Pesa',
-      mark: (
-        <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden="true" focusable="false">
-          <rect width="24" height="24" rx="6" fill="#111827" />
-          <path d="M5.4 15.9c2.9 1.1 6.7.5 9.4-1.8 1.7-1.5 2.9-3.4 3.3-5.5.4 2.9-.6 5.7-2.6 7.5-1.6 1.4-3.7 2.1-5.8 2-1.7-.1-3.2-.9-4.3-2.2Z" fill="#ffffff" />
-          <path d="M5.4 15.9c2 .3 4-.3 5.6-1.7-1.9 0-3.8.6-5.6 1.7Z" fill="#ffffff" opacity="0.85" />
-        </svg>
-      )
-    },
-    {
-      name: 'Orange Money',
-      mark: (
-        <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden="true" focusable="false">
-          <rect width="24" height="24" rx="4" fill="#111827" />
-        </svg>
-      )
-    },
-    {
-      name: 'Airtel Money',
-      mark: (
-        <svg viewBox="0 0 32 24" className="h-6 w-9" aria-hidden="true" focusable="false">
-          <path d="M2 18.2c8.2 3 18.2 1.1 25.2-6 1.5-1.6 2.6-3.5 3-5.6-1.3 5.6-6.1 10.5-12.6 12.3C11.8 20.5 5.9 19.9 2 18.2Z" fill="#111827" />
-        </svg>
-      )
-    },
-    {
-      name: 'Visa',
-      mark: (
-        <svg viewBox="0 0 36 24" className="h-6 w-10" aria-hidden="true" focusable="false">
-          <path d="M2 3h6.5L14 15.6 19.6 3H26l-8.4 18h-6L2 3Z" fill="#111827" />
-        </svg>
-      )
-    },
-    {
-      name: 'Mastercard',
-      mark: (
-        <svg viewBox="0 0 36 22" className="h-6 w-9" aria-hidden="true" focusable="false">
-          <circle cx="13" cy="11" r="9" fill="#111827" />
-          <circle cx="23" cy="11" r="9" fill="#111827" fillOpacity="0.45" />
-        </svg>
-      )
-    }
+  const partners: { name: string; file: string }[] = [
+    { name: 'M-Pesa', file: 'mpesa.png' },
+    { name: 'Orange Money', file: 'orange-money.png' },
+    { name: 'Airtel Money', file: 'airtel-money.png' },
+    { name: 'Visa', file: 'visa.png' },
+    { name: 'Mastercard', file: 'mastercard.png' }
   ];
   return (
     <footer className="border-t border-leaf-100 bg-white/95 pb-[4.25rem] text-slate-500 lg:pb-0">
@@ -311,7 +273,7 @@ export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => 
           <div className="flex flex-wrap items-start justify-center gap-x-4 gap-y-3">
             {partners.map(p => (
               <figure key={p.name} className="flex flex-col items-center gap-1.5">
-                <span className="flex h-10 min-w-[84px] items-center justify-center rounded-xl border border-slate-200 bg-white px-3 shadow-sm" title={p.name}>{p.mark}</span>
+                <span className="flex h-10 min-w-[84px] items-center justify-center rounded-xl border border-slate-200 bg-white px-3 shadow-sm" title={p.name}><img src={`payment/${p.file}`} alt={`${p.name} logo`} className="max-h-6 w-auto max-w-[68px] object-contain" loading="lazy" /></span>
                 <figcaption className="text-[11px] font-bold text-slate-500">{p.name}</figcaption>
               </figure>
             ))}
