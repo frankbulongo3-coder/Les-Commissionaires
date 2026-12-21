@@ -367,6 +367,192 @@ export function computeFinance(db, days = 30, now = new Date()) {
   };
 }
 
+
+/** Owner-scoped finance: the same live calculations as computeFinance, but
+ * strictly limited to one owner's store(s). Parcels are excluded because an
+ * A→B parcel is not fulfilled by a shop; only paid shop orders count here. */
+export function computeOwnerFinance(db, storeIds = [], days = 30, now = new Date()) {
+  const ids = new Set(storeIds || []);
+  const settings = financeSettingsView(ensureFinanceSettings(db));
+  const from = startOfPeriod(days, now);
+  const fromStr = dayStr(from);
+  const toStr = dayStr(now);
+  const scopedOrders = (db.orders || []).filter(o => ids.has(o.storeId));
+  const storesById = new Map((db.stores || []).map(s2 => [s2.id, s2]));
+  const couriersById = new Map((db.couriers || []).map(c => [c.id, c]));
+
+  const series = [];
+  const byDay = new Map();
+  for (let i = 0; i < days; i++) {
+    const d = new Date(from);
+    d.setDate(d.getDate() + i);
+    const cell = { date: dayStr(d), revenue: 0, orders: 0, placed: 0, fees: 0 };
+    byDay.set(cell.date, cell);
+    series.push(cell);
+  }
+
+  let ordersPlaced = 0;
+  let cancelledCount = 0;
+  let cancelledValue = 0;
+  for (const o of scopedOrders) {
+    const createdDay = o.createdAt ? dayStr(o.createdAt) : null;
+    if (createdDay && byDay.has(createdDay) && o.status !== 'cancelled') {
+      byDay.get(createdDay).placed++;
+      ordersPlaced++;
+    }
+    if (o.status === 'cancelled') {
+      const at = cancelledAtOf(o);
+      if (at && dayStr(at) >= fromStr) {
+        cancelledCount++;
+        cancelledValue += Number(o.total) || 0;
+      }
+    }
+  }
+
+  const delivered = deliveredOrders(db, days, now).list.filter(o => ids.has(o.storeId));
+  let revenue = 0, fees = 0, subtotal = 0;
+  const payMap = new Map();
+  const courierMap = new Map();
+  const bump = (map, key, make) => {
+    let v = map.get(key);
+    if (!v) { v = make(); map.set(key, v); }
+    return v;
+  };
+
+  for (const o of delivered) {
+    const total = Number(o.total) || 0;
+    const fee = Number(o.deliveryFee) || 0;
+    const sub = subtotalOf(o);
+    revenue += total;
+    fees += fee;
+    subtotal += sub;
+
+    const d = dayStr(deliveredAtOf(o));
+    const cell = byDay.get(d);
+    if (cell) { cell.revenue += total; cell.orders++; cell.fees += fee; }
+
+    const method = o.paymentMethod || 'Cash on delivery';
+    const pm = bump(payMap, method, () => ({ method, revenue: 0, orders: 0 }));
+    pm.revenue += total;
+    pm.orders++;
+
+    if (o.courierId) {
+      const courier = couriersById.get(o.courierId);
+      const co = bump(courierMap, o.courierId, () => ({
+        courierId: o.courierId,
+        name: courier?.name || o.courierName || '—',
+        phone: courier?.phone || '',
+        city: courier?.city || o.customer?.city || o.storeCity || '—',
+        vehicle: courier?.vehicle || '',
+        deliveries: 0, feesCollected: 0, revenue: 0
+      }));
+      co.deliveries++;
+      co.feesCollected += fee;
+      co.revenue += total;
+    }
+  }
+
+  for (const cell of series) {
+    cell.revenue = round2(cell.revenue);
+    cell.fees = round2(cell.fees);
+  }
+
+  const commissionEst = round2(subtotal * settings.commissionPct / 100);
+  const courierPayoutsEst = round2(fees * settings.courierFeeSharePct / 100);
+
+  let pendingValue = 0, pendingCount = 0, unassignedPending = 0;
+  for (const o of scopedOrders) {
+    if (o.status !== 'delivered' && o.status !== 'cancelled') {
+      pendingValue += Number(o.total) || 0;
+      pendingCount++;
+      if (o.status === 'pending' && !o.courierId) unassignedPending++;
+    }
+  }
+
+  const threshold = settings.lowStockThreshold;
+  const lowItems = (db.storeProducts || [])
+    .filter(pr => ids.has(pr.storeId) && Number(pr.stock ?? 0) <= threshold)
+    .map(pr => {
+      const store = storesById.get(pr.storeId);
+      return {
+        productId: pr.id,
+        name: pr.name,
+        storeName: store?.name || '—',
+        city: store?.city || '—',
+        stock: Number(pr.stock ?? 0),
+        price: Number(pr.price) || 0
+      };
+    })
+    .sort((a, b) => a.stock - b.stock || a.name.localeCompare(b.name));
+
+  const ageH = iso => round2(((now - new Date(iso)) / 3600000) * 10) / 10;
+  const pendingOld = [];
+  const stuck = [];
+  for (const o of scopedOrders) {
+    if (['pending', 'confirmed', 'preparing'].includes(o.status) && o.createdAt) {
+      const h = ageH(o.createdAt);
+      if (h > 2) pendingOld.push({
+        code: o.code, status: o.status, kind: 'order', city: o.customer?.city || o.storeCity || '—',
+        customer: o.customer?.name || '', phone: o.customer?.phone || '',
+        total: Number(o.total) || 0, ageHours: h
+      });
+    }
+    if ((o.status === 'picked_up' || o.status === 'on_the_way') && o.updatedAt) {
+      const h = ageH(o.updatedAt);
+      if (h > 3) {
+        const courier = couriersById.get(o.courierId);
+        stuck.push({
+          code: o.code, status: o.status, city: o.customer?.city || o.storeCity || '—',
+          courierName: courier?.name || o.courierName || '—', total: Number(o.total) || 0, ageHours: h
+        });
+      }
+    }
+  }
+  pendingOld.sort((a, b) => b.ageHours - a.ageHours);
+  stuck.sort((a, b) => b.ageHours - a.ageHours);
+
+  const courierPayouts = [...courierMap.values()]
+    .map(c => ({
+      ...c,
+      feesCollected: round2(c.feesCollected),
+      revenue: round2(c.revenue),
+      payoutEst: round2(c.feesCollected * settings.courierFeeSharePct / 100)
+    }))
+    .sort((a, b) => b.payoutEst - a.payoutEst);
+
+  return {
+    period: { days, from: fromStr, to: toStr },
+    settings,
+    kpis: {
+      revenue: round2(revenue),
+      subtotal: round2(subtotal),
+      deliveryFees: round2(fees),
+      ordersDelivered: delivered.length,
+      ordersPlaced,
+      avgBasket: delivered.length ? round2(revenue / delivered.length) : 0,
+      commissionEst,
+      courierPayoutsEst,
+      pendingValue: round2(pendingValue),
+      pendingCount,
+      unassignedPending,
+      cancelledCount,
+      cancelledValue: round2(cancelledValue)
+    },
+    series,
+    byPayment: [...payMap.values()]
+      .map(x => ({ ...x, revenue: round2(x.revenue) }))
+      .sort((a, b) => b.revenue - a.revenue),
+    courierPayouts,
+    lowStock: { threshold, count: lowItems.length, items: lowItems.slice(0, 30) },
+    alerts: {
+      pendingOld: pendingOld.slice(0, 10),
+      stuck: stuck.slice(0, 10),
+      pendingOldCount: pendingOld.length,
+      stuckCount: stuck.length
+    }
+  };
+}
+
 // ---- CSV exports -----------------------------------------------------------
 
 function csvCell(v) {

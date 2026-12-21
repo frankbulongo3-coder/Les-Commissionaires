@@ -27,6 +27,8 @@ export interface Store {
   address: string; phone: string; hours: string;
   lat: number | null; lng: number | null; rating: number;
   deliveryRadiusKm: number; isOpen: boolean; productCount?: number;
+  ownerId?: string | null; ownerName?: string | null; ownerEmail?: string | null;
+  openOrderCount?: number; pendingCount?: number;
 }
 
 export interface StoreProduct {
@@ -64,7 +66,51 @@ export interface Courier {
   id: string; name: string; phone: string; vehicle: string;
   province: string; city: string;
   lat: number | null; lng: number | null;
-  available: boolean; currentOrderId: string | null;
+  available: boolean; currentOrderId: string | null; currentParcelId?: string | null;
+  sameCity?: boolean; sameProvince?: boolean; busy?: boolean;
+  busyKind?: 'order' | 'parcel' | null; busyCode?: string | null;
+}
+
+export interface OwnerFoodOption {
+  id: string; slug: string; name: string; category: string;
+  servingName: string; servingGrams: number; isOrganic: boolean;
+}
+
+export interface OwnerFinance {
+  period: { days: number; from: string; to: string };
+  settings: { commissionPct: number; courierFeeSharePct: number; lowStockThreshold: number; updatedAt?: string | null };
+  kpis: {
+    revenue: number; subtotal: number; deliveryFees: number;
+    ordersDelivered: number; ordersPlaced: number; avgBasket: number;
+    commissionEst: number; courierPayoutsEst: number;
+    pendingValue: number; pendingCount: number; unassignedPending: number;
+    cancelledCount: number; cancelledValue: number;
+  };
+  series: { date: string; revenue: number; orders: number; placed: number; fees: number }[];
+  byPayment: { method: string; revenue: number; orders: number }[];
+  courierPayouts: { courierId: string; name: string; phone: string; city: string; vehicle: string; deliveries: number; feesCollected: number; revenue: number; payoutEst: number }[];
+  lowStock: { threshold: number; count: number; items: { productId: string; name: string; storeName: string; city: string; stock: number; price: number }[] };
+  alerts: {
+    pendingOld: { code: string; status: string; city?: string; customer?: string; phone?: string; total: number; ageHours: number }[];
+    stuck: { code: string; status: string; city?: string; courierName?: string; total: number; ageHours: number }[];
+    pendingOldCount: number; stuckCount: number;
+  };
+}
+
+export interface OwnerDashboard {
+  role: string;
+  isAdmin: boolean;
+  stores: Store[];
+  store: Store | null;
+  products: StoreProduct[];
+  orders: MarketOrder[];
+  couriers: Courier[];
+  foods: OwnerFoodOption[];
+  summary: OwnerFinance['kpis'] & {
+    productCount: number; inventoryValue: number; lowStockCount: number;
+    orderCounts: Record<string, number>;
+  };
+  finance: OwnerFinance;
 }
 
 export interface Recipe {
@@ -359,6 +405,39 @@ export const api = {
     adminUpdateProduct: (id: string, data: Record<string, unknown>) =>
       request(`/api/admin/market/products/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) }),
     adminDeleteProduct: (id: string) => request(`/api/admin/market/products/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+
+  owner: {
+    activate: () => request('/api/owner/activate', body({})),
+    dashboard: (storeId?: string, days = 30) => {
+      const params = new URLSearchParams({ days: String(days) });
+      if (storeId) params.set('storeId', storeId);
+      return request(`/api/owner/dashboard?${params.toString()}`);
+    },
+    stores: () => request('/api/owner/stores'),
+    createStore: (data: Record<string, unknown>) => request('/api/owner/stores', body(data)),
+    updateStore: (id: string, data: Record<string, unknown>) =>
+      request(`/api/owner/stores/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) }),
+    orders: (storeId?: string, status?: string) => {
+      const params = new URLSearchParams();
+      if (storeId) params.set('storeId', storeId);
+      if (status) params.set('status', status);
+      const qs = params.toString();
+      return request(`/api/owner/orders${qs ? `?${qs}` : ''}`);
+    },
+    updateOrder: (id: string, data: Record<string, unknown>) =>
+      request(`/api/owner/orders/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    products: (storeId?: string) => request(`/api/owner/products${storeId ? `?storeId=${encodeURIComponent(storeId)}` : ''}`),
+    createProduct: (data: Record<string, unknown>) => request('/api/owner/products', body(data)),
+    updateProduct: (id: string, data: Record<string, unknown>) =>
+      request(`/api/owner/products/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) }),
+    deleteProduct: (id: string) => request(`/api/owner/products/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    couriers: (storeId?: string) => request(`/api/owner/couriers${storeId ? `?storeId=${encodeURIComponent(storeId)}` : ''}`),
+    finance: (storeId?: string, days = 30) => {
+      const params = new URLSearchParams({ days: String(days) });
+      if (storeId) params.set('storeId', storeId);
+      return request(`/api/owner/finance?${params.toString()}`);
+    }
   },
 
   geography: {

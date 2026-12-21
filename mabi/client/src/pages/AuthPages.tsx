@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Leaf, Lock, Mail, User, Loader2, ShieldCheck, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { Leaf, Lock, Mail, User, Loader2, ShieldCheck, ArrowRight, Eye, EyeOff, Store as StoreIcon } from 'lucide-react';
 import { api, TOKEN_KEY } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast, fieldCls, labelCls, primaryBtn } from '../components/ui';
@@ -136,6 +136,7 @@ export const RegisterPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate 
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [showBody, setShowBody] = useState(false);
+  const [ownerAccount, setOwnerAccount] = useState(false);
   const [location, setLocation] = useState<LocationValue>({ provinceId: '', cityId: '', communeId: '' });
   const [form, setForm] = useState({
     name: '', email: '', password: '', confirm: '',
@@ -149,6 +150,7 @@ export const RegisterPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate 
     setBusy(true);
     try {
       const payload: Record<string, unknown> = { name: form.name.trim(), email: form.email.trim(), password: form.password };
+      if (ownerAccount) payload.accountType = 'owner';
       if (location.provinceId || location.cityId || location.communeId) {
         payload.location = {
           provinceId: location.provinceId || null,
@@ -166,7 +168,7 @@ export const RegisterPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate 
       }
       await register(payload);
       toast(t('auth.registeredWelcome'));
-      onNavigate('diary');
+      onNavigate(ownerAccount ? 'owner' : 'diary');
     } catch (err) {
       toast(err instanceof Error ? err.message : t('common.tryAgain'), 'error');
     } finally { setBusy(false); }
@@ -196,6 +198,14 @@ export const RegisterPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate 
           <LocationSelects value={location} onChange={setLocation} />
           <p className="mt-1 text-[11px] text-slate-400">{t('geo.help')}</p>
         </div>
+
+        <label className={`flex items-start gap-3 rounded-2xl border-2 p-3.5 cursor-pointer transition ${ownerAccount ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white hover:border-amber-200'}`}>
+          <input type="checkbox" checked={ownerAccount} onChange={e => setOwnerAccount(e.target.checked)} className="mt-0.5 w-4 h-4 accent-amber-500" />
+          <span>
+            <span className="flex items-center gap-1.5 text-sm font-extrabold text-slate-900"><StoreIcon className="w-4 h-4 text-amber-600" /> {t('owner.registerOwner')}</span>
+            <span className="block text-xs text-slate-500 mt-0.5">{t('owner.registerOwnerHint')}</span>
+          </span>
+        </label>
 
         <button type="button" onClick={() => setShowBody(v => !v)} className="text-xs font-extrabold text-leaf-700 hover:text-leaf-600">
           {showBody ? t('auth.hideBody') : t('auth.showBody')}

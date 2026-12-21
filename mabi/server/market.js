@@ -113,7 +113,7 @@ export function seedMarketInto(db, uid) {
         id: uid(), name: s.name, province: s.province, city: s.city, commune: s.commune || '',
         address: s.address, phone: s.phone, hours: s.hours,
         lat: s.lat, lng: s.lng, rating: s.rating, deliveryRadiusKm: s.deliveryRadiusKm,
-        isOpen: true, createdAt: now, updatedAt: now
+        isOpen: true, ownerId: null, createdAt: now, updatedAt: now
       };
       stores.push(store);
       for (const slug of s.slugs) {
@@ -201,6 +201,14 @@ export function seedDemoData(db, uid) {
     profile: { weightKg: 72, heightCm: 176, age: 32, gender: 'male', activityLevel: 'moderate' },
     location: null, createdAt: iso(now - 86400000)
   };
+  const owner = {
+    id: uid(), name: 'Demo Shop Owner', email: 'owner@mabi.test',
+    passwordHash: bcrypt.hashSync('owner12345', 10),
+    role: 'owner', plan: 'free', isActive: true,
+    profile: { weightKg: 70, heightCm: 172, age: 35, gender: 'male', activityLevel: 'moderate' },
+    location: { provinceId: 'prov-1', province: 'Kinshasa', cityId: 'city-kinshasa', city: 'Kinshasa', communeId: '', commune: 'Gombe' },
+    createdAt: iso(now - 129600000)
+  };
   const buyer = {
     id: uid(), name: 'Demo Buyer', email: 'buyer@mabi.test',
     passwordHash: bcrypt.hashSync('buyer12345', 10),
@@ -209,9 +217,11 @@ export function seedDemoData(db, uid) {
     location: { provinceId: 'prov-1', province: 'Kinshasa', cityId: 'city-kinshasa', city: 'Kinshasa', communeId: '', commune: 'Gombe' },
     createdAt: iso(now - 43200000)
   };
-  db.users.push(admin, buyer);
+  db.users.push(admin, buyer, owner);
 
   const store = db.stores.find(s2 => s2.name.includes('Kin Mart')) || db.stores[0];
+  store.ownerId = owner.id;
+  store.updatedAt = iso(now);
   const prods = db.storeProducts.filter(pr => pr.storeId === store.id);
   const items = [];
   const addItem = (slug, qty) => {

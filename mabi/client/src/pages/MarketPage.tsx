@@ -81,13 +81,18 @@ export const MarketPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate })
           </h1>
           <p className="mt-2 text-slate-500 max-w-2xl">{t('market.subtitle')}</p>
         </div>
-        {count > 0 && (
-          <button onClick={() => onNavigate('cart')} className={`${ghostBtn} relative`}>
-            <ShoppingBasket className="w-4 h-4" />
-            {t('market.viewCart')}
-            <span className="absolute -top-2 -right-2 min-w-[22px] h-[22px] px-1 rounded-full bg-leaf-600 text-white text-[11px] font-black flex items-center justify-center">{count}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={() => onNavigate('owner')} className="inline-flex items-center gap-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-white text-sm font-bold px-4 py-2.5 transition shadow-sm">
+            <StoreIcon className="w-4 h-4 text-amber-400" /> {t('nav.owner')}
           </button>
-        )}
+          {count > 0 && (
+            <button onClick={() => onNavigate('cart')} className={`${ghostBtn} relative`}>
+              <ShoppingBasket className="w-4 h-4" />
+              {t('market.viewCart')}
+              <span className="absolute -top-2 -right-2 min-w-[22px] h-[22px] px-1 rounded-full bg-leaf-600 text-white text-[11px] font-black flex items-center justify-center">{count}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Filters */}

@@ -24,13 +24,14 @@ import { MyOrdersPage } from './pages/MyOrdersPage';
 import { CourierPage } from './pages/CourierPage';
 import { SendParcelPage } from './pages/SendParcelPage';
 import { TrackParcelPage } from './pages/TrackParcelPage';
+import { OwnerPage } from './pages/OwnerPage';
 import { CartProvider } from './context/CartContext';
 
 const KNOWN_ROUTES = [
   'home', 'foods', 'food_detail', 'diary', 'recipes', 'recipe_detail',
   'planner', 'progress', 'goals', 'profile', 'login', 'register', 'admin-setup', 'admin',
   'market', 'store_detail', 'cart', 'checkout', 'track_order', 'my_orders', 'courier',
-  'parcel', 'track_parcel'
+  'parcel', 'track_parcel', 'owner'
 ];
 
 const PROTECTED = ['diary', 'planner', 'progress', 'profile', 'my_orders'];
@@ -162,6 +163,7 @@ const AppContent: React.FC = () => {
             {route === 'courier' && <CourierPage onNavigate={navigate} />}
             {route === 'parcel' && <SendParcelPage onNavigate={navigate} />}
             {route === 'track_parcel' && <TrackParcelPage code={param} phone={query.get('phone') || undefined} onNavigate={navigate} />}
+            {route === 'owner' && <OwnerPage onNavigate={navigate} />}
           </>
         )}
       </main>

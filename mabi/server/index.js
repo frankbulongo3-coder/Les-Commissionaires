@@ -13,7 +13,7 @@ import jwt from 'jsonwebtoken';
 import { loadDb, saveDb, initDb, storageMode, uid, findById, publicUser } from './db.js';
 import { loadGeography, resolveLocation, searchGeography } from './geography.js';
 import { getOfflineMaps, cityBox, listCityTileFiles, streamCityZip, TILES_DIR } from './offlineMaps.js';
-import { computeFinance, ensureFinanceSettings, financeSettingsView, ordersCsv, payoutsCsv } from './finance.js';
+import { computeFinance, computeOwnerFinance, ensureFinanceSettings, financeSettingsView, ordersCsv, payoutsCsv } from './finance.js';
 import { parcelFeeFor, genTrackingCode, genPin4, pushTrail, PARCEL_RANK } from './delivery.js';
 import { haversineKm, deliveryFeeFor, etaMinutesFor, ORDER_STATUSES, PAYMENT_METHODS, phonesMatch, normalizePhone } from './market.js';
 import {
@@ -82,6 +82,40 @@ const isAdminUser = u => !!u && (u.role === 'admin');
 function adminRequired(req, res, next) {
   if (!isAdminUser(req.user)) return bad(res, 'Administrator access required.', 403);
   next();
+}
+const isOwnerUser = u => !!u && (u.role === 'owner' || u.role === 'admin');
+function ownerRequired(req, res, next) {
+  if (!isOwnerUser(req.user)) return bad(res, 'Shop owner access required.', 403);
+  next();
+}
+function accessibleStores(user) {
+  if (!user) return [];
+  if (isAdminUser(user)) return [...(db.stores || [])];
+  return (db.stores || []).filter(st => st.ownerId === user.id);
+}
+function canManageStore(user, store) {
+  return !!user && !!store && (isAdminUser(user) || store.ownerId === user.id);
+}
+function validateOwnerId(ownerId) {
+  if (ownerId === undefined) return { value: undefined };
+  if (ownerId === null || ownerId === '') return { value: null };
+  const owner = findById('users', String(ownerId));
+  if (!owner || !['owner', 'admin'].includes(owner.role)) {
+    return { error: 'Owner account not found. The linked account must be a shop owner (or admin).', status: 400 };
+  }
+  return { value: owner.id };
+}
+function storePublicView(store, user = null) {
+  const { ownerId, ...safe } = store || {};
+  const out = { ...safe };
+  // Ownership is private catalogue data: only admins and the linked owner see it.
+  if (user && (isAdminUser(user) || user.id === ownerId)) out.ownerId = ownerId || null;
+  return out;
+}
+function canonicalServeCity(city) {
+  const wanted = String(city || '').trim().toLowerCase();
+  if (!wanted) return null;
+  return geo.cities.find(c => c.name.toLowerCase() === wanted) || null;
 }
 
 function userTargets(user) {
@@ -302,7 +336,8 @@ app.post('/api/auth/register', (req, res) => {
   let location = null;
   try { location = tryResolveLocation(req.body.location || {}); }
   catch (e) { return bad(res, e.message); }
-  const user = createUser({ name, email: normEmail, password, profile: goalInput, location });
+  const role = req.body?.accountType === 'owner' ? 'owner' : 'user';
+  const user = createUser({ name, email: normEmail, password, role, profile: goalInput, location });
   saveDb(true);
   return ok(res, { token: signToken(user), user: publicUser(user) }, 201);
 });
@@ -380,6 +415,7 @@ app.delete('/api/auth/me', authRequired, (req, res) => {
   }
   db.recipes = db.recipes.filter(r => !(r.ownerId === id));
   db.foods = db.foods.filter(f => f.ownerId !== id);
+  for (const st of db.stores || []) if (st.ownerId === id) { st.ownerId = null; st.updatedAt = new Date().toISOString(); }
   saveDb(true);
   return ok(res, { message: 'Account and all personal data deleted.' });
 });
@@ -1154,7 +1190,7 @@ app.patch('/api/admin/users/:id', authRequired, adminRequired, (req, res) => {
   const user = findById('users', req.params.id);
   if (!user) return bad(res, 'User not found.', 404);
   const b = req.body || {};
-  if (b.role && ['user', 'admin', 'guest'].includes(b.role)) {
+  if (b.role && ['user', 'admin', 'guest', 'owner'].includes(b.role)) {
     if (user.id === req.user.id && b.role !== 'admin') return bad(res, 'You cannot demote your own admin account.');
     if (user.role === 'admin' && b.role !== 'admin' && db.users.filter(u => u.role === 'admin').length <= 1) {
       return bad(res, 'Mabi must keep at least one administrator.');
@@ -1292,7 +1328,7 @@ function orderPublicView(order) {
 }
 
 // Stores (public catalogue)
-app.get('/api/market/stores', (req, res) => {
+app.get('/api/market/stores', optionalAuth, (req, res) => {
   const { province, city, q } = req.query;
   let list = db.stores.filter(st => st.isOpen !== false);
   if (province) list = list.filter(st => st.province === province);
@@ -1302,17 +1338,17 @@ app.get('/api/market/stores', (req, res) => {
     list = list.filter(st => `${st.name} ${st.city} ${st.province}`.toLowerCase().includes(needle));
   }
   const stores = list.map(st => ({
-    ...st,
+    ...storePublicView(st, req.user),
     productCount: db.storeProducts.filter(pr => pr.storeId === st.id).length
   }));
   ok(res, { stores });
 });
 
-app.get('/api/market/stores/:id', (req, res) => {
+app.get('/api/market/stores/:id', optionalAuth, (req, res) => {
   const store = findById('stores', req.params.id);
   if (!store) return bad(res, 'Store not found.', 404);
   const products = db.storeProducts.filter(pr => pr.storeId === store.id);
-  ok(res, { store, products });
+  ok(res, { store: storePublicView(store, req.user), products });
 });
 
 // Create an order (guest or logged in). Prices always come from the server.
@@ -1506,6 +1542,351 @@ app.post('/api/courier/orders/:id/simulate/stop', courierRequired, (req, res) =>
   stopSimulation(req.params.id);
   ok(res, { simulating: false });
 });
+
+
+// ---------------------------------------------------------------------------
+// Shop / supermarket owner workspace — same orders, products, couriers and
+// finance data as the customer market + admin console, but strictly scoped
+// to the stores linked to the signed-in owner (admins see every store).
+// ---------------------------------------------------------------------------
+function applyMarketOrderUpdate(order, body, note = 'Updated by admin') {
+  const { status, courierId, paymentStatus } = body || {};
+  let courier = null;
+  if (courierId !== undefined && courierId !== null && courierId !== '') {
+    courier = findById('couriers', courierId);
+    if (!courier) return { error: 'Courier not found.', status: 404 };
+    const busyOrder = courier.currentOrderId ? findById('orders', courier.currentOrderId) : null;
+    if (courier.currentOrderId && courier.currentOrderId !== order.id && busyOrder && !['delivered', 'cancelled'].includes(busyOrder.status)) {
+      return { error: 'This courier already has an active delivery.', status: 409 };
+    }
+    const busyParcel = courier.currentParcelId ? findById('deliveries', courier.currentParcelId) : null;
+    if (busyParcel && !['delivered', 'cancelled'].includes(busyParcel.status)) {
+      return { error: 'This courier already has an active parcel delivery.', status: 409 };
+    }
+  }
+  if (paymentStatus !== undefined && !['pending', 'paid'].includes(paymentStatus)) {
+    return { error: 'Invalid payment status.', status: 400 };
+  }
+  if (status !== undefined && !ORDER_STATUSES.includes(status)) {
+    return { error: 'Invalid order status.', status: 400 };
+  }
+
+  if (courierId !== undefined) {
+    if (courierId === null || courierId === '') {
+      releaseCourier(order);
+      order.courierId = null;
+      order.courierName = null;
+    } else {
+      releaseCourier(order);
+      order.courierId = courier.id;
+      order.courierName = courier.name;
+      courier.currentOrderId = order.id;
+      courier.updatedAt = new Date().toISOString();
+    }
+  }
+  if (paymentStatus !== undefined) order.paymentStatus = paymentStatus;
+  if (status !== undefined && status !== order.status) {
+    if (status === 'cancelled' && order.status !== 'cancelled') restockOrder(order);
+    if (status === 'delivered' && paymentStatus === undefined) order.paymentStatus = 'paid';
+    if (['delivered', 'cancelled'].includes(status)) releaseCourier(order);
+    setOrderStatus(order, status, note);
+  }
+  order.updatedAt = new Date().toISOString();
+  return {};
+}
+
+function ownerStoreView(store) {
+  const owner = store.ownerId ? findById('users', store.ownerId) : null;
+  const storeOrders = (db.orders || []).filter(o => o.storeId === store.id);
+  return {
+    ...storePublicView(store, { id: store.ownerId, role: 'admin' }),
+    ownerId: store.ownerId || null,
+    ownerName: owner?.name || null,
+    ownerEmail: owner?.email || null,
+    productCount: (db.storeProducts || []).filter(pr => pr.storeId === store.id).length,
+    openOrderCount: storeOrders.filter(o => !['delivered', 'cancelled'].includes(o.status)).length,
+    pendingCount: storeOrders.filter(o => o.status === 'pending').length
+  };
+}
+
+function resolveAccessibleStore(user, storeId) {
+  const stores = accessibleStores(user);
+  if (storeId) return stores.find(st => st.id === storeId) || null;
+  return stores[0] || null;
+}
+
+function normalizeOwnerStoreBody(b, existing = null) {
+  const cityRaw = b.city !== undefined ? b.city : existing?.city;
+  const cityInfo = canonicalServeCity(cityRaw);
+  if (cityRaw !== undefined && String(cityRaw || '').trim() && !cityInfo) {
+    return { error: 'City not served. Mabi markets cover Kinshasa, Lubumbashi, Likasi, Kolwezi, Goma, Beni, Bukavu and Bunia only.', status: 400 };
+  }
+  const latRaw = b.lat !== undefined ? b.lat : existing?.lat;
+  const lngRaw = b.lng !== undefined ? b.lng : existing?.lng;
+  const lat = latRaw === null || latRaw === '' || latRaw === undefined ? null : Number(latRaw);
+  const lng = lngRaw === null || lngRaw === '' || lngRaw === undefined ? null : Number(lngRaw);
+  if ((lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) || (lng !== null && (!Number.isFinite(lng) || lng < -180 || lng > 180))) {
+    return { error: 'Invalid GPS coordinates.', status: 400 };
+  }
+  const out = existing ? { ...existing } : {
+    id: uid(), rating: 4.5, deliveryRadiusKm: 25, isOpen: true,
+    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+  };
+  for (const k of ['name', 'province', 'city', 'commune', 'address', 'phone', 'hours']) {
+    if (b[k] !== undefined) out[k] = String(b[k] ?? '').trim().slice(0, k === 'address' ? 200 : k === 'name' ? 120 : 60);
+  }
+  if (cityInfo) { out.city = cityInfo.name; out.province = cityInfo.province; }
+  out.lat = lat;
+  out.lng = lng;
+  if (b.rating !== undefined) out.rating = Math.min(5, Math.max(0, Number(b.rating) || 0));
+  if (b.deliveryRadiusKm !== undefined) out.deliveryRadiusKm = Math.max(0, Number(b.deliveryRadiusKm) || 0);
+  if (b.isOpen !== undefined) out.isOpen = !!b.isOpen;
+  out.updatedAt = new Date().toISOString();
+  return { store: out };
+}
+
+function ownerCourierView(courier, store) {
+  const currentOrder = courier.currentOrderId ? findById('orders', courier.currentOrderId) : null;
+  const currentParcel = courier.currentParcelId ? findById('deliveries', courier.currentParcelId) : null;
+  const busyOrder = currentOrder && !['delivered', 'cancelled'].includes(currentOrder.status) ? currentOrder : null;
+  const busyParcel = currentParcel && !['delivered', 'cancelled'].includes(currentParcel.status) ? currentParcel : null;
+  return {
+    ...courierView(courier),
+    sameCity: !!store && courier.city === store.city,
+    sameProvince: !!store && courier.province === store.province,
+    busy: !!busyOrder || !!busyParcel,
+    busyKind: busyOrder ? 'order' : busyParcel ? 'parcel' : null,
+    busyCode: busyOrder?.code || busyParcel?.code || null
+  };
+}
+
+function sortedOwnerCouriers(store) {
+  return (db.couriers || [])
+    .map(c => ownerCourierView(c, store))
+    .sort((a, b) =>
+      Number(b.sameCity) - Number(a.sameCity) ||
+      Number(b.sameProvince) - Number(a.sameProvince) ||
+      Number(a.busy) - Number(b.busy) ||
+      Number(b.available !== false) - Number(a.available !== false) ||
+      a.name.localeCompare(b.name));
+}
+
+function buildOwnerProduct(store, b) {
+  const food = b.foodId ? findById('foods', b.foodId) : null;
+  if (b.foodId && !food) return { error: 'Food not found in the verified database.', status: 404 };
+  const name = food ? food.name : String(b.name || '').trim();
+  if (!name) return { error: 'Choose a verified food or enter a product name.', status: 400 };
+  if (food && (db.storeProducts || []).some(pr => pr.storeId === store.id && pr.foodId === food.id)) {
+    return { error: 'This food is already in your inventory — edit its price or stock instead.', status: 409 };
+  }
+  const price = Number(b.price);
+  const stock = parseInt(b.stock, 10);
+  if (!Number.isFinite(price) || price < 0) return { error: 'Invalid price.', status: 400 };
+  if (!Number.isFinite(stock) || stock < 0) return { error: 'Invalid stock quantity.', status: 400 };
+  const nowIso = new Date().toISOString();
+  return {
+    product: {
+      id: uid(), storeId: store.id, foodId: food ? food.id : null, slug: food ? food.slug : null,
+      name: name.slice(0, 160), category: food ? food.category : String(b.category || 'Other').slice(0, 60),
+      servingName: food ? food.servingName : String(b.servingName || '').slice(0, 60),
+      servingGrams: food ? food.servingGrams : Number(b.servingGrams) || 100,
+      price: Math.max(0, price), currency: 'USD', stock,
+      isOrganic: food ? !!food.isOrganic : !!b.isOrganic,
+      createdAt: nowIso, updatedAt: nowIso
+    }
+  };
+}
+
+function applyOwnerProductUpdate(product, b) {
+  const price = b.price !== undefined ? Number(b.price) : undefined;
+  const stock = b.stock !== undefined ? parseInt(b.stock, 10) : undefined;
+  if (price !== undefined && (!Number.isFinite(price) || price < 0)) return { error: 'Invalid price.', status: 400 };
+  if (stock !== undefined && (!Number.isFinite(stock) || stock < 0)) return { error: 'Invalid stock quantity.', status: 400 };
+  if (price !== undefined) product.price = Math.max(0, price);
+  if (stock !== undefined) product.stock = stock;
+  if (b.name !== undefined) product.name = String(b.name).slice(0, 160);
+  if (b.isOpen !== undefined) product.isOpen = !!b.isOpen;
+  product.updatedAt = new Date().toISOString();
+  return {};
+}
+
+// Turn any signed-in account into a shop-owner account. Admins stay admins.
+app.post('/api/owner/activate', authRequired, (req, res) => {
+  if (req.user.role !== 'admin') req.user.role = 'owner';
+  saveDb(true);
+  ok(res, { user: publicUser(req.user) });
+});
+
+app.get('/api/owner/dashboard', authRequired, ownerRequired, (req, res) => {
+  const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
+  const stores = accessibleStores(req.user);
+  const requestedId = String(req.query.storeId || '');
+  let store = null;
+  if (requestedId) {
+    store = stores.find(st => st.id === requestedId) || null;
+    if (!store) return bad(res, 'Store not found.', 404);
+  } else {
+    store = stores[0] || null;
+  }
+  const storeIds = store ? [store.id] : stores.map(st => st.id);
+  const finance = computeOwnerFinance(db, storeIds, days);
+  const products = store
+    ? (db.storeProducts || []).filter(pr => pr.storeId === store.id).sort((a, b) => a.name.localeCompare(b.name))
+    : [];
+  const orders = store
+    ? (db.orders || []).filter(o => o.storeId === store.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 200)
+    : [];
+  const counts = {};
+  for (const o of orders) counts[o.status] = (counts[o.status] || 0) + 1;
+  const inventoryValue = round2(products.reduce((sum, pr) => sum + (Number(pr.price) || 0) * (Number(pr.stock) || 0), 0));
+  ok(res, {
+    role: req.user.role,
+    isAdmin: isAdminUser(req.user),
+    stores: stores.map(ownerStoreView),
+    store: store ? ownerStoreView(store) : null,
+    products,
+    orders,
+    couriers: sortedOwnerCouriers(store),
+    foods: (db.foods || []).filter(f => f.verified).map(f => ({ id: f.id, slug: f.slug, name: f.name, category: f.category, servingName: f.servingName, servingGrams: f.servingGrams, isOrganic: !!f.isOrganic })).sort((a, b) => a.name.localeCompare(b.name)),
+    summary: {
+      ...finance.kpis,
+      productCount: products.length,
+      inventoryValue,
+      lowStockCount: finance.lowStock.count,
+      orderCounts: counts
+    },
+    finance
+  });
+});
+
+app.get('/api/owner/stores', authRequired, ownerRequired, (req, res) => {
+  ok(res, { stores: accessibleStores(req.user).map(ownerStoreView) });
+});
+
+app.post('/api/owner/stores', authRequired, ownerRequired, (req, res) => {
+  const b = req.body || {};
+  if (!String(b.name || '').trim()) return bad(res, 'Store name is required.', 400);
+  if (!String(b.city || '').trim()) return bad(res, 'Store city is required.', 400);
+  const normalized = normalizeOwnerStoreBody(b);
+  if (normalized.error) return bad(res, normalized.error, normalized.status);
+  const store = normalized.store;
+  if (isAdminUser(req.user) && b.ownerId !== undefined) {
+    const ownerCheck = validateOwnerId(b.ownerId);
+    if (ownerCheck.error) return bad(res, ownerCheck.error, ownerCheck.status);
+    store.ownerId = ownerCheck.value || req.user.id;
+  } else {
+    store.ownerId = req.user.id;
+  }
+  db.stores.push(store);
+  saveDb(true);
+  ok(res, { store: ownerStoreView(store) }, 201);
+});
+
+app.put('/api/owner/stores/:id', authRequired, ownerRequired, (req, res) => {
+  const store = findById('stores', req.params.id);
+  if (!store || !canManageStore(req.user, store)) return bad(res, 'Store not found.', 404);
+  const b = req.body || {};
+  const normalized = normalizeOwnerStoreBody(b, store);
+  if (normalized.error) return bad(res, normalized.error, normalized.status);
+  Object.assign(store, normalized.store);
+  if (isAdminUser(req.user) && b.ownerId !== undefined) {
+    const ownerCheck = validateOwnerId(b.ownerId);
+    if (ownerCheck.error) return bad(res, ownerCheck.error, ownerCheck.status);
+    store.ownerId = ownerCheck.value;
+  }
+  store.updatedAt = new Date().toISOString();
+  saveDb(true);
+  ok(res, { store: ownerStoreView(store) });
+});
+
+app.get('/api/owner/orders', authRequired, ownerRequired, (req, res) => {
+  const requestedId = String(req.query.storeId || '');
+  let orders;
+  if (requestedId) {
+    const store = resolveAccessibleStore(req.user, requestedId);
+    if (!store) return bad(res, 'Store not found.', 404);
+    orders = (db.orders || []).filter(o => o.storeId === store.id);
+  } else {
+    const ids = new Set(accessibleStores(req.user).map(st => st.id));
+    orders = (db.orders || []).filter(o => ids.has(o.storeId));
+  }
+  if (req.query.status) orders = orders.filter(o => o.status === req.query.status);
+  orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  ok(res, { orders: orders.slice(0, 300) });
+});
+
+app.patch('/api/owner/orders/:id', authRequired, ownerRequired, (req, res) => {
+  const order = findById('orders', req.params.id);
+  const store = order ? findById('stores', order.storeId) : null;
+  if (!order || !canManageStore(req.user, store)) return bad(res, 'Order not found.', 404);
+  const result = applyMarketOrderUpdate(order, req.body || {}, 'Updated by shop owner');
+  if (result.error) return bad(res, result.error, result.status);
+  saveDb(true);
+  ok(res, { order });
+});
+
+app.get('/api/owner/products', authRequired, ownerRequired, (req, res) => {
+  const store = resolveAccessibleStore(req.user, String(req.query.storeId || ''));
+  if (req.query.storeId && !store) return bad(res, 'Store not found.', 404);
+  if (!store) return ok(res, { products: [] });
+  const products = (db.storeProducts || []).filter(pr => pr.storeId === store.id).sort((a, b) => a.name.localeCompare(b.name));
+  ok(res, { products, store: ownerStoreView(store) });
+});
+
+app.post('/api/owner/products', authRequired, ownerRequired, (req, res) => {
+  const b = req.body || {};
+  const store = resolveAccessibleStore(req.user, String(b.storeId || ''));
+  if (!store) return bad(res, 'Store not found.', 404);
+  const built = buildOwnerProduct(store, b);
+  if (built.error) return bad(res, built.error, built.status);
+  db.storeProducts.push(built.product);
+  saveDb(true);
+  ok(res, { product: built.product }, 201);
+});
+
+app.put('/api/owner/products/:id', authRequired, ownerRequired, (req, res) => {
+  const product = findById('storeProducts', req.params.id);
+  const store = product ? findById('stores', product.storeId) : null;
+  if (!product || !canManageStore(req.user, store)) return bad(res, 'Product not found.', 404);
+  const result = applyOwnerProductUpdate(product, req.body || {});
+  if (result.error) return bad(res, result.error, result.status);
+  saveDb(true);
+  ok(res, { product });
+});
+
+app.delete('/api/owner/products/:id', authRequired, ownerRequired, (req, res) => {
+  const product = findById('storeProducts', req.params.id);
+  const store = product ? findById('stores', product.storeId) : null;
+  if (!product || !canManageStore(req.user, store)) return bad(res, 'Product not found.', 404);
+  db.storeProducts = db.storeProducts.filter(pr => pr.id !== product.id);
+  saveDb(true);
+  ok(res, { deleted: true });
+});
+
+app.get('/api/owner/couriers', authRequired, ownerRequired, (req, res) => {
+  const requestedId = String(req.query.storeId || '');
+  let store = null;
+  if (requestedId) {
+    store = resolveAccessibleStore(req.user, requestedId);
+    if (!store) return bad(res, 'Store not found.', 404);
+  }
+  ok(res, { couriers: sortedOwnerCouriers(store) });
+});
+
+app.get('/api/owner/finance', authRequired, ownerRequired, (req, res) => {
+  const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
+  const requestedId = String(req.query.storeId || '');
+  let storeIds;
+  if (requestedId) {
+    const store = resolveAccessibleStore(req.user, requestedId);
+    if (!store) return bad(res, 'Store not found.', 404);
+    storeIds = [store.id];
+  } else {
+    storeIds = accessibleStores(req.user).map(st => st.id);
+  }
+  ok(res, computeOwnerFinance(db, storeIds, days));
+});
+
 
 // ---------------------------------------------------------------------------
 // Parcel deliveries A → B (pickup → drop-off, handover codes, live GPS trail)
@@ -1751,35 +2132,8 @@ app.get('/api/admin/market/orders', authRequired, adminRequired, (req, res) => {
 app.patch('/api/admin/market/orders/:id', authRequired, adminRequired, (req, res) => {
   const order = findById('orders', req.params.id);
   if (!order) return bad(res, 'Order not found.', 404);
-  const { status, courierId, paymentStatus } = req.body || {};
-  if (courierId !== undefined) {
-    if (courierId === null || courierId === '') {
-      releaseCourier(order);
-      order.courierId = null;
-      order.courierName = null;
-    } else {
-      const courier = findById('couriers', courierId);
-      if (!courier) return bad(res, 'Courier not found.', 404);
-      releaseCourier(order);
-      order.courierId = courier.id;
-      order.courierName = courier.name;
-      courier.currentOrderId = order.id;
-      courier.updatedAt = new Date().toISOString();
-    }
-  }
-  if (paymentStatus !== undefined) {
-    if (!['pending', 'paid'].includes(paymentStatus)) return bad(res, 'Invalid payment status.', 400);
-    order.paymentStatus = paymentStatus;
-  }
-  if (status !== undefined) {
-    if (!ORDER_STATUSES.includes(status)) return bad(res, 'Invalid order status.', 400);
-    if (status !== order.status) {
-      if (status === 'cancelled' && order.status !== 'cancelled') restockOrder(order);
-      if (['delivered', 'cancelled'].includes(status)) releaseCourier(order);
-      setOrderStatus(order, status, 'Updated by admin');
-    }
-  }
-  order.updatedAt = new Date().toISOString();
+  const result = applyMarketOrderUpdate(order, req.body || {}, 'Updated by admin');
+  if (result.error) return bad(res, result.error, result.status);
   saveDb(true);
   ok(res, { order });
 });
@@ -1788,6 +2142,8 @@ app.patch('/api/admin/market/orders/:id', authRequired, adminRequired, (req, res
 app.post('/api/admin/market/stores', authRequired, adminRequired, (req, res) => {
   const b = req.body || {};
   if (!String(b.name || '').trim()) return bad(res, 'Store name is required.', 400);
+  const ownerCheck = validateOwnerId(b.ownerId);
+  if (ownerCheck.error) return bad(res, ownerCheck.error, ownerCheck.status);
   const nowIso = new Date().toISOString();
   const store = {
     id: uid(), name: String(b.name).slice(0, 120),
@@ -1797,7 +2153,7 @@ app.post('/api/admin/market/stores', authRequired, adminRequired, (req, res) => 
     lat: Number.isFinite(Number(b.lat)) ? Number(b.lat) : null,
     lng: Number.isFinite(Number(b.lng)) ? Number(b.lng) : null,
     rating: Number(b.rating) || 4.5, deliveryRadiusKm: Number(b.deliveryRadiusKm) || 25,
-    isOpen: b.isOpen !== false, createdAt: nowIso, updatedAt: nowIso
+    isOpen: b.isOpen !== false, ownerId: ownerCheck.value || null, createdAt: nowIso, updatedAt: nowIso
   };
   db.stores.push(store);
   saveDb(true);
@@ -1814,6 +2170,11 @@ app.put('/api/admin/market/stores/:id', authRequired, adminRequired, (req, res) 
   if (b.lng !== undefined) store.lng = Number(b.lng);
   if (b.rating !== undefined) store.rating = Number(b.rating);
   if (b.isOpen !== undefined) store.isOpen = !!b.isOpen;
+  if (b.ownerId !== undefined) {
+    const ownerCheck = validateOwnerId(b.ownerId);
+    if (ownerCheck.error) return bad(res, ownerCheck.error, ownerCheck.status);
+    store.ownerId = ownerCheck.value;
+  }
   store.updatedAt = new Date().toISOString();
   saveDb(true);
   ok(res, { store });

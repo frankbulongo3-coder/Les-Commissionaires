@@ -1,15 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, MapPin, Clock, Minus, Plus, Search, ShoppingBasket } from 'lucide-react';
+import { ArrowLeft, MapPin, Clock, Minus, Plus, Search, ShoppingBasket, Store as StoreIcon } from 'lucide-react';
 import { api, type Store, type StoreProduct } from '../lib/api';
 import { useLang } from '../i18n';
 import { useToast, Spinner, EmptyState, CategoryIcon, OrganicBadge, ghostBtn, fieldCls } from '../components/ui';
 import { useCart } from '../context/CartContext';
 import type { NavigateFn } from '../components/Navbar';
+import { useAuth } from '../context/AuthContext';
 
 export const money = (n: number) => `$${Number(n || 0).toFixed(2)}`;
 
 export const StorePage: React.FC<{ storeId: string; onNavigate: NavigateFn }> = ({ storeId, onNavigate }) => {
   const { t } = useLang();
+  const { user, isAdmin } = useAuth();
   const toast = useToast();
   const { addItem, setQty, itemsOf } = useCart();
   const [store, setStore] = useState<Store | null>(null);
@@ -70,7 +72,14 @@ export const StorePage: React.FC<{ storeId: string; onNavigate: NavigateFn }> = 
       </button>
 
       <div className="mt-4 bg-white border border-leaf-100 rounded-3xl p-6 shadow-sm">
-        <h1 className="text-2xl sm:text-3xl font-black text-leaf-950">{store.name}</h1>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h1 className="text-2xl sm:text-3xl font-black text-leaf-950">{store.name}</h1>
+          {(isAdmin || (user && store.ownerId === user.id)) && (
+            <button onClick={() => onNavigate('owner')} className="inline-flex items-center gap-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-white text-sm font-bold px-4 py-2.5 transition shadow-sm">
+              <StoreIcon className="w-4 h-4 text-amber-400" /> {t('nav.owner')}
+            </button>
+          )}
+        </div>
         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-500">
           <span className="inline-flex items-center gap-1.5"><MapPin className="w-4 h-4 text-leaf-600" />{store.address}{store.commune ? `, ${store.commune}` : ''} — {store.city}, {store.province}</span>
           <span className="inline-flex items-center gap-1.5"><Clock className="w-4 h-4 text-leaf-600" />{t('market.hours')}: {store.hours}</span>

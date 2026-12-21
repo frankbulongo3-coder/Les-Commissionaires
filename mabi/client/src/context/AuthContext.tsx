@@ -11,6 +11,7 @@ interface AuthContextType {
   refresh: () => Promise<void>;
   setUser: (u: UserProfile | null) => void;
   isAdmin: boolean;
+  isOwner: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -61,7 +62,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <AuthContext.Provider
       value={{
         user, loading, login, register, continueAsGuest, logout, refresh, setUser,
-        isAdmin: user?.role === 'admin'
+        isAdmin: user?.role === 'admin',
+        isOwner: user?.role === 'owner' || user?.role === 'admin'
       }}
     >
       {children}

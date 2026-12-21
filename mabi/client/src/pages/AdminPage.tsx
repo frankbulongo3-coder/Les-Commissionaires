@@ -218,6 +218,7 @@ export const AdminPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
                     className="rounded-lg border border-leaf-200 px-2 py-1.5 text-xs font-bold bg-white"
                   >
                     <option value="user">{t('admin.roleUser')}</option>
+                    <option value="owner">{t('admin.roleOwner')}</option>
                     <option value="admin">{t('admin.roleAdmin')}</option>
                     <option value="guest">{t('admin.roleGuest')}</option>
                   </select>
@@ -256,6 +257,7 @@ const MarketAdmin: React.FC = () => {
   const [stores, setStores] = useState<Store[]>([]);
   const [couriers, setCouriers] = useState<Courier[]>([]);
   const [foods, setFoods] = useState<Food[]>([]);
+  const [ownerUsers, setOwnerUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [storeForm, setStoreForm] = useState({ name: '', province: '', city: '', address: '', phone: '', hours: '07:00 – 22:00', lat: '', lng: '' });
@@ -276,15 +278,17 @@ const MarketAdmin: React.FC = () => {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [o, s2, c, f] = await Promise.all([
+      const [o, s2, c, f, u] = await Promise.all([
         api.market.adminOrders(),
         api.market.stores(),
         api.market.adminCouriers(),
-        api.foods.list({ limit: '300' })
+        api.foods.list({ limit: '300' }),
+        api.admin.users().catch(() => ({ users: [] }))
       ]);
       setOrders(o.orders || []);
       setStores(s2.stores || []);
       setCouriers(c.couriers || []);
+      setOwnerUsers((u.users || []).filter((x: any) => x.role === 'owner' || x.role === 'admin'));
       setFoods((f.foods || []).filter((x: Food) => x.verified));
       setProductStoreId(prev => prev || (s2.stores?.[0]?.id || ''));
     } catch (e) {
@@ -324,6 +328,14 @@ const MarketAdmin: React.FC = () => {
   const toggleStore = async (st: Store) => {
     try {
       await api.market.adminUpdateStore(st.id, { isOpen: !st.isOpen });
+      await loadAll();
+    } catch (e) { fail(e); }
+  };
+
+  const assignStoreOwner = async (st: Store, ownerId: string) => {
+    try {
+      await api.market.adminUpdateStore(st.id, { ownerId: ownerId || null });
+      toast(t('admin.mOwnerSaved'));
       await loadAll();
     } catch (e) { fail(e); }
   };
@@ -485,6 +497,19 @@ const MarketAdmin: React.FC = () => {
                 <span className="font-bold text-leaf-950">{st.name}</span>
                 <span className="block text-xs text-slate-400">{st.city}, {st.province} · {st.phone}</span>
               </div>
+              <label className="shrink-0">
+                <span className="block text-[10px] font-extrabold uppercase tracking-wide text-slate-400 mb-1">{t('admin.mOwner')}</span>
+                <select
+                  value={st.ownerId || ''}
+                  onChange={e => void assignStoreOwner(st, e.target.value)}
+                  className="rounded-lg border border-leaf-200 px-2 py-1.5 text-xs font-bold bg-white max-w-[190px]"
+                >
+                  <option value="">{t('admin.mNoOwner')}</option>
+                  {ownerUsers.map((ou: any) => (
+                    <option key={ou.id} value={ou.id}>{ou.name} · {ou.email}</option>
+                  ))}
+                </select>
+              </label>
               <button onClick={() => void toggleStore(st)} className={`text-[11px] font-extrabold px-2.5 py-1.5 rounded-full border transition ${st.isOpen === false ? 'bg-red-50 text-red-600 border-red-200' : 'bg-leaf-50 text-leaf-700 border-leaf-200'}`}>
                 {st.isOpen === false ? t('admin.mClosed') : t('admin.mOpen')}
               </button>
@@ -823,7 +848,7 @@ const MonitoringDashboard: React.FC = () => {
                     <span className="text-xs text-slate-400 truncate block">{u.email}</span>
                   </div>
                   <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-leaf-50 border border-leaf-200 text-leaf-800 shrink-0">
-                    {u.role === 'admin' ? t('admin.roleAdmin') : u.role === 'guest' ? t('admin.roleGuest') : t('admin.roleUser')}
+                    {u.role === 'admin' ? t('admin.roleAdmin') : u.role === 'owner' ? t('admin.roleOwner') : u.role === 'guest' ? t('admin.roleGuest') : t('admin.roleUser')}
                     {u.plan === 'plus' ? ' · Plus' : ''}
                   </span>
                   <span className="text-xs text-slate-400 shrink-0">{u.createdAt ? prettyDate(String(u.createdAt).slice(0, 10), locale) : ''}</span>

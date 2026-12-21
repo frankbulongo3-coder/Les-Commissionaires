@@ -318,6 +318,56 @@ async function main() {
       const csvText = csvRes.ok ? await csvRes.text() : '';
       check('finance orders CSV export', csvRes.ok && (csvRes.headers.get('content-type') || '').includes('text/csv') && csvText.includes('code') && csvText.includes(mktOrder.code), `HTTP ${csvRes.status}`);
     }
+    // ---- Shop owner workspace: linked store, scoped orders/stock/money ----
+    r = await req('POST', '/api/auth/register', { body: { name: 'Direct Owner', email: `owner-direct-${stamp}@mabi.local`, password: 'owner-password-1', accountType: 'owner' } });
+    check('register with shop-owner account type', r.status === 201 && r.data.user?.role === 'owner', JSON.stringify(r.data?.user?.role));
+    if (r.data.token) await req('DELETE', '/api/auth/me', { token: r.data.token }).catch(() => {});
+    r = await req('POST', '/api/auth/register', { body: { name: 'Owner Tester', email: `owner-${stamp}@mabi.local`, password: 'owner-password-1' } });
+    const ownerToken = r.data.token;
+    const ownerId = r.data.user?.id;
+    r = await req('GET', '/api/owner/dashboard', { token });
+    check('regular user is blocked from Owner HQ → 403', r.status === 403, `HTTP ${r.status}`);
+    r = await req('POST', '/api/owner/activate', { token: ownerToken, body: {} });
+    check('activate owner workspace', r.status === 200 && r.data.user?.role === 'owner', JSON.stringify(r.data?.user?.role));
+    r = await req('GET', '/api/owner/dashboard', { token: ownerToken });
+    check('new owner starts with no linked store', r.status === 200 && (r.data.stores || []).length === 0 && r.data.store === null, JSON.stringify(r.data?.stores?.length));
+    r = await req('PUT', `/api/admin/market/stores/${kinStore.id}`, { token: mktAdminToken, body: { ownerId } });
+    check('admin links store to shop owner', r.status === 200 && r.data.store?.ownerId === ownerId, JSON.stringify(r.data?.store?.ownerId));
+    r = await req('GET', `/api/market/stores/${kinStore.id}`);
+    check('public store view hides ownerId', r.status === 200 && !('ownerId' in (r.data.store || {})), JSON.stringify(Object.keys(r.data.store || {})));
+    r = await req('GET', `/api/owner/dashboard?storeId=${kinStore.id}`, { token: ownerToken });
+    check('owner dashboard is scoped to linked store', r.status === 200 && (r.data.stores || []).length === 1 && r.data.store?.id === kinStore.id && (r.data.products || []).length >= 20 && (r.data.couriers || []).length >= 4 && (r.data.foods || []).length >= 40 && !!r.data.finance?.kpis, JSON.stringify({ stores: r.data.stores?.length, products: r.data.products?.length, couriers: r.data.couriers?.length }));
+    r = await req('GET', '/api/market/stores');
+    const otherStore = (r.data.stores || []).find(st => st.id !== kinStore.id);
+    r = await req('GET', `/api/owner/dashboard?storeId=${otherStore.id}`, { token: ownerToken });
+    check('owner cannot open another shop dashboard → 404', r.status === 404, `HTTP ${r.status}`);
+    r = await req('PUT', `/api/owner/stores/${otherStore.id}`, { token: ownerToken, body: { name: 'Hijacked shop' } });
+    check('owner cannot edit another shop → 404', r.status === 404, `HTTP ${r.status}`);
+    r = await req('GET', '/api/foods?limit=300');
+    const sorghumFood = (r.data.foods || []).find(f => f.slug === 'sorghum');
+    r = await req('POST', '/api/owner/products', { token: ownerToken, body: { storeId: kinStore.id, foodId: sorghumFood?.id, price: 1.11, stock: 17 } });
+    const ownerProduct = r.data.product || {};
+    check('owner adds product to linked inventory', r.status === 201 && ownerProduct.price === 1.11 && ownerProduct.stock === 17, JSON.stringify(ownerProduct));
+    r = await req('PUT', `/api/owner/products/${ownerProduct.id}`, { token: ownerToken, body: { price: 1.23, stock: 19 } });
+    check('owner updates own price + stock', r.status === 200 && r.data.product?.price === 1.23 && r.data.product?.stock === 19, JSON.stringify(r.data?.product));
+    r = await req('POST', '/api/market/orders', { body: {
+      storeId: kinStore.id,
+      items: [{ productId: eggProd.id, qty: 1 }],
+      customer: { name: 'Owner Flow Tester', phone: '+243 810 555 013', province: 'Kinshasa', city: 'Kinshasa', commune: 'Gombe', lat: -4.31, lng: 15.29 },
+      paymentMethod: 'Cash on delivery'
+    }});
+    const ownerOrder = r.data.order || {};
+    r = await req('PATCH', `/api/owner/orders/${ownerOrder.id}`, { token: ownerToken, body: { courierId: jean.id, status: 'preparing' } });
+    check('owner assigns courier + prepares linked order', r.status === 200 && r.data.order?.courierId === jean.id && r.data.order?.status === 'preparing', JSON.stringify(r.data?.order?.status));
+    r = await req('GET', `/api/owner/finance?storeId=${kinStore.id}&days=30`, { token: ownerToken });
+    check('owner finance is scoped to linked store', r.status === 200 && r.data.kpis?.ordersPlaced >= 1 && r.data.kpis?.revenue > 0 && typeof r.data.settings?.commissionPct === 'number' && !!r.data.lowStock, JSON.stringify(r.data?.kpis));
+    r = await req('PATCH', `/api/owner/orders/${ownerOrder.id}`, { token: ownerToken, body: { status: 'cancelled' } });
+    check('owner cancels linked order (cleanup)', r.status === 200 && r.data.order?.status === 'cancelled', JSON.stringify(r.data?.order?.status));
+    r = await req('DELETE', `/api/owner/products/${ownerProduct.id}`, { token: ownerToken });
+    check('owner deletes own test product (cleanup)', r.status === 200 && r.data.deleted === true, `HTTP ${r.status}`);
+    await req('PUT', `/api/admin/market/stores/${kinStore.id}`, { token: mktAdminToken, body: { ownerId: null } }).catch(() => {});
+    if (ownerToken) await req('DELETE', '/api/auth/me', { token: ownerToken }).catch(() => {});
+
     // ---- Parcel A→B: book, track, accept, handover codes, deliver ----
     r = await req('POST', '/api/deliveries', { body: {
       senderName: 'Parcel Sender', senderPhone: '+243 810 777 001',

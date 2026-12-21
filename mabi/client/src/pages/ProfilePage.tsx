@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   User, Save, Loader2, Download, Trash2, Sparkles, Heart, UtensilsCrossed,
-  Apple, ShieldCheck, Crown
+  Apple, ShieldCheck, Crown, Store as StoreIcon
 } from 'lucide-react';
 import { api, fmt, type Food, type Recipe } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -137,7 +137,7 @@ export const ProfilePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }
             <p className="text-sm text-slate-400">{user.email}</p>
             <div className="flex justify-center gap-1.5 mt-3 flex-wrap">
               <span className="text-[10px] font-extrabold uppercase tracking-wide bg-leaf-50 text-leaf-700 border border-leaf-100 px-2.5 py-1 rounded-full capitalize">
-                {user.role === 'guest' ? t('profile.roleGuest') : user.role}
+                {user.role === 'owner' ? t('admin.roleOwner') : user.role === 'admin' ? t('admin.roleAdmin') : user.role === 'guest' ? t('profile.roleGuest') : t('admin.roleUser')}
               </span>
               {isPlus ? (
                 <span className="text-[10px] font-extrabold uppercase tracking-wide bg-amber-100 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-full inline-flex items-center gap-1"><Crown className="w-3 h-3" /> {t('profile.plusBadge')}</span>
@@ -150,6 +150,9 @@ export const ProfilePage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }
                 {t('profile.plusPending', { ref: subscription.reference || '—' })}
               </p>
             )}
+            <button onClick={() => onNavigate('owner')} className="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-white text-sm font-extrabold py-2.5 transition">
+              <StoreIcon className="w-4 h-4 text-amber-400" /> {t('nav.owner')}
+            </button>
             {!isPlus && (
               <button onClick={() => onNavigate('home')} className="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-white text-sm font-extrabold py-2.5 transition">
                 <Sparkles className="w-4 h-4" /> {t('profile.upgrade')}

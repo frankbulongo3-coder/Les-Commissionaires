@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Home, Search, NotebookPen, UtensilsCrossed, CalendarDays, TrendingUp,
-  Target, User, LogOut, Menu, X, ShieldCheck, ChevronDown, Leaf, ShoppingBasket, Package
+  Target, User, LogOut, Menu, X, ShieldCheck, ChevronDown, Leaf, ShoppingBasket, Package, Store as StoreIcon
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
@@ -27,7 +27,7 @@ export const Logo: React.FC<{ onClick: () => void; light?: boolean }> = ({ onCli
 );
 
 export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = ({ currentTab, onNavigate }) => {
-  const { user, logout, isAdmin } = useAuth();
+  const { user, logout, isAdmin, isOwner } = useAuth();
   const { t, lang, setLang } = useLang();
   const { count: cartCount } = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -109,7 +109,7 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
                   <span className="w-8 h-8 rounded-full mabi-gradient-bg text-white text-xs font-extrabold flex items-center justify-center">{initials}</span>
                   <span className="hidden md:block text-left leading-tight">
                     <span className="block text-xs font-bold text-leaf-950 max-w-[110px] truncate">{user.name}</span>
-                    <span className="block text-[10px] font-semibold text-leaf-600 capitalize">{user.plan === 'plus' ? t('nav.plusPlan') : user.role === 'guest' ? t('nav.guestAccount') : t('nav.freePlan')}</span>
+                    <span className="block text-[10px] font-semibold text-leaf-600 capitalize">{user.plan === 'plus' ? t('nav.plusPlan') : user.role === 'owner' ? t('admin.roleOwner') : user.role === 'guest' ? t('nav.guestAccount') : t('nav.freePlan')}</span>
                   </span>
                   <ChevronDown className={`w-4 h-4 text-slate-400 transition ${userOpen ? 'rotate-180' : ''}`} />
                 </button>
@@ -127,6 +127,10 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
                     </button>
                     <button onClick={() => go('my_orders')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-leaf-50 hover:text-leaf-800">
                       <Package className="w-4 h-4" /> {t('orders.title')}
+                    </button>
+                    <button onClick={() => go('owner')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-amber-50">
+                      <StoreIcon className="w-4 h-4 text-amber-600" /> {t('nav.owner')}
+                      {isOwner && <span className="ml-auto text-[10px] font-black px-1.5 py-0.5 rounded-full bg-slate-950 text-amber-400">{t('admin.roleOwner')}</span>}
                     </button>
                     {isAdmin && (
                       <button onClick={() => go('admin')} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-amber-700 hover:bg-amber-50">
@@ -174,6 +178,9 @@ export const Navbar: React.FC<{ currentTab: string; onNavigate: NavigateFn }> = 
               <span className="text-leaf-600">{l.icon}</span> {t(l.labelKey)}
             </button>
           ))}
+          <button onClick={() => go('owner')} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-950 bg-amber-50 border border-amber-100 hover:bg-amber-100">
+            <StoreIcon className="w-4 h-4 text-amber-600" /> {t('nav.owner')}
+          </button>
           {user ? (
             <button onClick={() => go('profile')} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-leaf-50">
               <User className="w-4 h-4 text-leaf-600" /> {t('nav.myProfileShort')}
@@ -252,6 +259,7 @@ export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => 
           <li><button className="hover:text-white" onClick={() => onNavigate('diary')}>{t('footer.diary')}</button></li>
           <li><button className="hover:text-white" onClick={() => onNavigate('market')}>{t('footer.market')}</button></li>
           <li><button className="hover:text-white" onClick={() => onNavigate('parcel')}>{t('pkg.title')}</button></li>
+          <li><button className="hover:text-white" onClick={() => onNavigate('owner')}>{t('nav.owner')}</button></li>
           <li><button className="hover:text-white" onClick={() => onNavigate('foods')}>{t('footer.database')}</button></li>
           <li><button className="hover:text-white" onClick={() => onNavigate('goals')}>{t('footer.goals')}</button></li>
           <li><button className="hover:text-white" onClick={() => onNavigate('progress')}>{t('footer.trends')}</button></li>

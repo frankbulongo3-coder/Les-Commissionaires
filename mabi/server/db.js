@@ -164,7 +164,7 @@ export async function initDb() {
       if (seedMarketInto(db, uid)) console.log(`[mabi] Seeded market in Supabase: ${db.stores.length} stores`);
       if (!db.settings?.some(s2 => s2.id === 'main')) { ensureFinanceSettings(db); saveDb(true); }
       if (process.env.MABI_DEMO_SEED === '1' && db.users.length === 0 && seedDemoData(db, uid)) {
-        console.log('[mabi] Demo seed in Supabase: admin + buyer + live delivery');
+        console.log('[mabi] Demo seed in Supabase: admin + buyer + shop owner + live delivery');
       }
       if (migrateRegions(db)) console.log('[mabi] Migrated food regions in Supabase');
       console.log('[mabi] Storage: Supabase Postgres');
@@ -218,7 +218,7 @@ export function loadDb() {
   if (!db.settings?.some(s2 => s2.id === 'main')) { ensureFinanceSettings(db); saveDb(true); }
   if (process.env.MABI_DEMO_SEED === '1' && db.users.length === 0 && seedDemoData(db, uid)) {
     saveDb(true);
-    console.log('[mabi] Demo seed: admin@mabi.test + buyer@mabi.test + one live delivery');
+    console.log('[mabi] Demo seed: admin@mabi.test + buyer@mabi.test + owner@mabi.test (Kin Mart owner) + one live delivery');
   }
   // Migration: seeded foods from older databases gain province availability.
   if (migrateRegions(db)) saveDb(true);

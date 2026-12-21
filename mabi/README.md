@@ -63,6 +63,7 @@ npm run build      # production build
 | `#/profile` | Edit body/goal/preferences, **DRC location (province → ville → commune cascade)**, plan & subscription status, my custom foods, my recipes, favorites, full JSON data export, account deletion |
 | `#/login`, `#/register` | Email/password auth (bcrypt + JWT), guest mode, optional body details + optional DRC location at signup |
 | `#/admin` | Admin only: platform stats, verify/reject member foods, manage member roles/plans/status, confirm Mabi Plus payment orders |
+| `#/owner` | Shop/supermarket owner workspace (separate dark business UI): linked-store switcher, live order pipeline + courier assignment, inventory prices/stock, store-scoped finance & alerts, public shop profile. Owners only see their linked shops; admins see all |
 
 ## Languages (FR / EN) & DRC geography
 
@@ -200,6 +201,18 @@ Mabi includes a full grocery marketplace:
   Kolwezi, Goma, Beni, Bukavu, Bunia), each stocking the
   verified foods with USD prices and live stock levels. Admins manage
   stores, products and couriers from the Admin page (*Marketplace & delivery*).
+- **Shop-owner workspace (`#/owner`)**: a separate owner interface (role `owner`) linked to
+  the same live data — public store, customer tracking, courier app and admin finance.
+  Owners register as shop owners (or activate from Owner HQ), create a shop in one of the
+  8 big cities, and an admin can link an existing shop to them (`ownerId`) from
+  *Admin → Marketplace & delivery*. From Owner HQ they confirm/prepare orders, assign
+  free couriers, track live GPS handovers, manage inventory prices/stock, follow
+  store-scoped money (revenue, payouts/commission estimates, alerts) and edit the public
+  shop profile/open state. Access is strictly scoped: an owner can only read or change
+  their linked stores, and `ownerId` is never exposed in the public catalogue.
+  Endpoints: `POST /api/owner/activate`, `GET /api/owner/dashboard|stores|orders|products|couriers|finance`,
+  `POST/PUT /api/owner/stores`, `PATCH /api/owner/orders/:id`,
+  `POST/PUT/DELETE /api/owner/products[/:id]`.
 - **Ordering**: basket per store → checkout with name/phone/address and the
   province → ville → commune cascade (or *Use my GPS*). Payment by Mobile
   Money (M-Pesa, Orange Money, Airtel Money) or cash on delivery. The server
@@ -212,7 +225,8 @@ Mabi includes a full grocery marketplace:
   every few seconds (`#/track_order/<code>?phone=…`).
 - **Data**: new `stores`, `store_products`, `orders`, `couriers` collections
   (also in Supabase via `server/supabase-schema.sql`). Covered by the smoke
-  suite (73 checks) including the full courier flow.
+  suite (112 API checks + 11 Supabase-mode checks = 123), including the full
+  courier, owner, finance and parcel flows.
 
 ### Demo seed (preview / presentations)
 
@@ -221,6 +235,7 @@ database only) to instantly get a working seller → buyer → biker → GPS
 tracking loop:
 
 - **Admin**: `admin@mabi.test` / `admin12345`
+- **Shop owner**: `owner@mabi.test` / `owner12345` (linked to Kin Mart Gombe → `#/owner`)
 - **Buyer**: `buyer@mabi.test` / `buyer12345` (Kinshasa, Gombe)
 - **Biker**: Jean Mukendi, `+243 810 000 001` / PIN `1234` — **Simulate
   delivery route** runs *server-side*, so the tracking page keeps updating
