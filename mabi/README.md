@@ -195,3 +195,21 @@ tracking loop:
   code + phone `+243 810 100 200`.
 
 Never enable this on a real production deployment.
+
+## Admin monitoring center (production)
+
+The Admin page opens with a **live monitoring center** (auto-refresh every
+8 s, admin-only via `GET /api/admin/monitoring`):
+
+- **KPI cards**: users (+new today), orders today/total, revenue today/total,
+  active deliveries, pending orders, couriers online, stores & products.
+- **Live fleet map**: every courier sharing GPS appears on an OpenStreetMap
+  of the DRC with their active delivery route; stores are pinned too.
+- **14-day charts** of orders and revenue, orders-by-status breakdown, top
+  products, recent orders and recent users.
+- **System health**: storage mode (Supabase or JSON file), uptime, memory.
+
+This is production monitoring, not demo data — it aggregates the real
+`users`, `orders`, `couriers`, `stores` collections. (The optional
+`MABI_DEMO_SEED=1` demo accounts exist only for presentations; leave it off
+in production and create your real administrator at first installation.)

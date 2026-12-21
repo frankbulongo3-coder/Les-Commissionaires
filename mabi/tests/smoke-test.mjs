@@ -270,6 +270,10 @@ async function main() {
     const mktCouriers = r.data.couriers || [];
     const jean = mktCouriers.find(c => c.name === 'Jean Mukendi');
     check('admin lists market couriers', r.status === 200 && mktCouriers.length >= 4 && !!jean);
+    r = await req('GET', '/api/admin/monitoring', { token: mktAdminToken });
+    check('GET admin monitoring (KPIs + 14d series + fleet)', r.status === 200 && r.data.kpis.stores >= 8 && r.data.kpis.users >= 3 && Array.isArray(r.data.series) && r.data.series.length === 14 && typeof r.data.ordersByStatus === 'object' && Array.isArray(r.data.liveCouriers) && !!r.data.system.storage, JSON.stringify(r.data?.kpis));
+    r = await req('GET', '/api/admin/monitoring', { token });
+    check('monitoring requires admin → 403 for users', r.status === 403);
     r = await req('PATCH', `/api/admin/market/orders/${mktOrder.id}`, { token: mktAdminToken, body: { courierId: jean.id, status: 'preparing' } });
     check('admin assigns courier + preparing', r.status === 200 && r.data.order.courierName === 'Jean Mukendi' && r.data.order.status === 'preparing', JSON.stringify(r.data?.order?.courierName));
     r = await req('POST', '/api/courier/location', { token: courierToken, body: { lat: -4.315, lng: 15.295 } });

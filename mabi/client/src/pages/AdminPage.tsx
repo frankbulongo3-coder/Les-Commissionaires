@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ShieldCheck, Users, Apple, UtensilsCrossed, NotebookPen, Clock3, Crown,
-  Check, X, Trash2, RefreshCw, BadgeCheck, Bike, Store as StoreIcon, Package
+  Check, X, Trash2, RefreshCw, BadgeCheck, Bike, Store as StoreIcon, Package, Activity, TrendingUp, Radio
 } from 'lucide-react';
 import { api, fmt, prettyDate, type Food, type Store, type StoreProduct, type MarketOrder, type Courier } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { Spinner, EmptyState, useToast, primaryBtn, ghostBtn, fieldCls, labelCls } from '../components/ui';
 import type { NavigateFn } from '../components/Navbar';
+import { LiveMap } from '../components/LiveMap';
+import { statusChipClass } from './TrackOrderPage';
 import { useLang } from '../i18n';
 
 export const AdminPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => {
@@ -88,6 +90,8 @@ export const AdminPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-up">
+      <MonitoringDashboard />
+
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-extrabold uppercase tracking-widest text-amber-600 flex items-center gap-1.5"><ShieldCheck className="w-4 h-4" /> {t('admin.eyebrow')}</p>
@@ -568,6 +572,266 @@ const MarketAdmin: React.FC = () => {
         </ul>
       </section>
     </>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// Live monitoring center — KPIs, fleet map, 14-day charts, system health.
+// Auto-refreshes every 8 seconds while the admin page is open.
+// ---------------------------------------------------------------------------
+const MiniBars: React.FC<{ values: number[]; max: number; color: string }> = ({ values, max, color }) => (
+  <div className="flex items-end gap-1 h-28 mt-3">
+    {values.map((v, i) => (
+      <div key={i} className="flex-1 flex items-end h-full" title={String(v)}>
+        <div
+          className="w-full rounded-t-md transition-all duration-500"
+          style={{ height: `${Math.max(3, (v / max) * 100)}%`, background: color }}
+        />
+      </div>
+    ))}
+  </div>
+);
+
+const MonitoringDashboard: React.FC = () => {
+  const { t, locale } = useLang();
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await api.market.adminMonitoring();
+      setData(r);
+    } catch { /* keep last values on transient errors */ }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const iv = window.setInterval(() => { if (!document.hidden) void load(); }, 8000);
+    return () => window.clearInterval(iv);
+  }, [load]);
+
+  const kpis = data?.kpis || {};
+  const series: { date: string; orders: number; revenue: number }[] = data?.series || [];
+  const maxOrders = Math.max(1, ...series.map(x => x.orders));
+  const maxRevenue = Math.max(1, ...series.map(x => x.revenue));
+  const liveCouriers: any[] = data?.liveCouriers || [];
+  const storesLite: any[] = data?.stores || [];
+  const byStatus: Record<string, number> = data?.ordersByStatus || {};
+  const topProducts: { name: string; qty: number }[] = data?.topProducts || [];
+  const recentOrders: MarketOrder[] = data?.recentOrders || [];
+  const recentUsers: any[] = data?.recentUsers || [];
+  const system = data?.system || {};
+  const STATUS_ORDER = ['pending', 'confirmed', 'preparing', 'picked_up', 'on_the_way', 'delivered', 'cancelled'];
+
+  const markers = [
+    ...storesLite
+      .filter((s2: any) => s2.lat != null && s2.lng != null)
+      .map((s2: any) => ({ id: `store-${s2.id}`, lat: s2.lat as number, lng: s2.lng as number, icon: '🏪', label: `${s2.name} — ${s2.city}` })),
+    ...liveCouriers.map((c: any) => ({
+      id: `courier-${c.id}`, lat: c.lat as number, lng: c.lng as number, icon: '🛵',
+      label: `${c.name} · ${c.vehicle}${c.order ? ` · ${c.order.code}` : ''}`, bg: '#fff4d6'
+    }))
+  ];
+  const routes = liveCouriers
+    .filter((c: any) => c.order?.customerLat != null && c.order?.customerLng != null)
+    .map((c: any) => ({
+      points: [[c.lat, c.lng], [c.order.customerLat, c.order.customerLng]] as [number, number][],
+      color: '#f59e0b', dashed: true
+    }));
+
+  const uptimeFmt = (sec: number) => {
+    const d = Math.floor(sec / 86400);
+    const h = Math.floor((sec % 86400) / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+  };
+
+  const kpiItems = [
+    { label: t('mon.users'), value: String(kpis.users ?? 0), sub: `+${kpis.newUsersToday ?? 0} ${t('mon.today')}`, icon: <Users className="w-5 h-5" /> },
+    { label: t('mon.ordersToday'), value: String(kpis.ordersToday ?? 0), sub: `${kpis.ordersTotal ?? 0} ${t('mon.total')}`, icon: <Package className="w-5 h-5" /> },
+    { label: t('mon.revenueToday'), value: `$${Number(kpis.revenueToday || 0).toFixed(2)}`, sub: `$${Number(kpis.revenueTotal || 0).toFixed(2)} ${t('mon.total')}`, icon: <TrendingUp className="w-5 h-5" /> },
+    { label: t('mon.activeDeliveries'), value: String(kpis.activeDeliveries ?? 0), sub: `${kpis.pendingOrders ?? 0} ${t('mon.pending')}`, icon: <Bike className="w-5 h-5" /> },
+    { label: t('mon.couriersOnline'), value: `${kpis.couriersOnline ?? 0}/${kpis.couriersTotal ?? 0}`, sub: t('mon.liveFleet'), icon: <Radio className="w-5 h-5" /> },
+    { label: t('mon.stores'), value: String(kpis.stores ?? 0), sub: `${kpis.products ?? 0} ${t('mon.products')}`, icon: <StoreIcon className="w-5 h-5" /> }
+  ];
+
+  const cardCls = 'bg-white border border-leaf-100 rounded-3xl shadow-sm p-5';
+  const h3Cls = 'font-black text-leaf-950 flex items-center gap-2';
+
+  if (loading && !data) {
+    return (
+      <section className="mb-8 mt-2">
+        <Spinner label={t('common.loading')} />
+      </section>
+    );
+  }
+
+  return (
+    <section className="mb-10 mt-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-black text-leaf-950 flex flex-wrap items-center gap-2.5">
+            <Activity className="w-7 h-7 text-leaf-700" /> {t('mon.title')}
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500 text-white text-[11px] font-black px-2.5 py-1 animate-pulse">
+              <span className="w-1.5 h-1.5 rounded-full bg-white" /> {t('mon.live')}
+            </span>
+          </h2>
+          <p className="mt-1 text-sm text-slate-500 max-w-2xl">{t('mon.subtitle')}</p>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <span className="text-xs font-semibold text-slate-400">
+            {t('mon.lastUpdate')}: {system.serverTime ? `${prettyDate(String(system.serverTime).slice(0, 10), locale)} ${String(system.serverTime).slice(11, 16)}` : '—'}
+          </span>
+          <button onClick={() => void load()} className={`${ghostBtn} !px-3`} title={t('track.refresh')}>
+            <RefreshCw className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* KPI cards */}
+      <div className="mt-5 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        {kpiItems.map(k => (
+          <div key={k.label} className="bg-white border border-leaf-100 rounded-2xl p-4 shadow-sm">
+            <div className="text-leaf-600">{k.icon}</div>
+            <p className="mt-2 text-2xl font-black text-leaf-950 leading-none">{k.value}</p>
+            <p className="mt-1.5 text-xs font-bold text-slate-500">{k.label}</p>
+            <p className="text-[11px] text-slate-400">{k.sub}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Fleet map + side panels */}
+      <div className="mt-5 grid lg:grid-cols-[1fr_340px] gap-5 items-start">
+        <div className={cardCls}>
+          <h3 className={h3Cls}><Bike className="w-5 h-5 text-leaf-600" /> {t('mon.liveFleet')}</h3>
+          <div className="mt-3">
+            <LiveMap markers={markers} routes={routes} height={380} />
+          </div>
+          {liveCouriers.length === 0 ? (
+            <p className="mt-3 text-xs text-slate-400">{t('mon.noCouriers')}</p>
+          ) : (
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {liveCouriers.map((c: any) => (
+                <li key={c.id} className="inline-flex items-center gap-1.5 rounded-full bg-leaf-50 border border-leaf-200 px-3 py-1 text-xs font-bold text-leaf-900">
+                  🛵 {c.name} · {c.vehicle}{c.order ? ` · ${c.order.code}` : ''}
+                  <span className="text-slate-400 font-semibold">{c.updatedAt ? String(c.updatedAt).slice(11, 19) : ''}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="space-y-5">
+          <div className={cardCls}>
+            <h3 className={h3Cls}><Package className="w-5 h-5 text-leaf-600" /> {t('mon.byStatus')}</h3>
+            <ul className="mt-3 space-y-2">
+              {STATUS_ORDER.map(s2 => (
+                <li key={s2} className="flex items-center justify-between text-sm">
+                  <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${statusChipClass(s2)}`}>
+                    {t(`market.status.${s2}`)}
+                  </span>
+                  <span className="font-black text-leaf-950">{byStatus[s2] || 0}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className={cardCls}>
+            <h3 className={h3Cls}><TrendingUp className="w-5 h-5 text-leaf-600" /> {t('mon.topProducts')}</h3>
+            {topProducts.length === 0 ? (
+              <p className="mt-2 text-sm text-slate-400">—</p>
+            ) : (
+              <ol className="mt-3 space-y-1.5 text-sm">
+                {topProducts.map((p2, i) => (
+                  <li key={p2.name} className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-leaf-950 truncate">{i + 1}. {p2.name}</span>
+                    <span className="font-black text-leaf-700 shrink-0">×{p2.qty}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+
+          <div className={cardCls}>
+            <h3 className={h3Cls}><Activity className="w-5 h-5 text-leaf-600" /> {t('mon.system')}</h3>
+            <dl className="mt-3 space-y-1.5 text-sm">
+              <div className="flex justify-between"><dt className="text-slate-500">{t('mon.storage')}</dt><dd className="font-bold text-leaf-950 capitalize">{system.storage || '—'}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">{t('mon.uptime')}</dt><dd className="font-bold text-leaf-950">{uptimeFmt(system.uptimeSec || 0)}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">{t('mon.memory')}</dt><dd className="font-bold text-leaf-950">{system.memoryMB ?? 0} MB</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">{t('mon.serverTime')}</dt><dd className="font-bold text-leaf-950">{system.serverTime ? String(system.serverTime).slice(11, 19) : '—'}</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      {/* 14-day charts */}
+      <div className="mt-5 grid md:grid-cols-2 gap-5">
+        <div className={cardCls}>
+          <h3 className={h3Cls}><Package className="w-5 h-5 text-leaf-600" /> {t('mon.orders14')}</h3>
+          <MiniBars values={series.map(x => x.orders)} max={maxOrders} color="#157347" />
+          <div className="flex justify-between text-[11px] text-slate-400 mt-1.5">
+            <span>{series[0]?.date?.slice(5) || ''}</span><span>{series[series.length - 1]?.date?.slice(5) || ''}</span>
+          </div>
+        </div>
+        <div className={cardCls}>
+          <h3 className={h3Cls}><TrendingUp className="w-5 h-5 text-leaf-600" /> {t('mon.revenue14')}</h3>
+          <MiniBars values={series.map(x => x.revenue)} max={maxRevenue} color="#f59e0b" />
+          <div className="flex justify-between text-[11px] text-slate-400 mt-1.5">
+            <span>{series[0]?.date?.slice(5) || ''}</span><span>{series[series.length - 1]?.date?.slice(5) || ''}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Recent orders + users */}
+      <div className="mt-5 grid lg:grid-cols-2 gap-5 items-start">
+        <div className={cardCls}>
+          <h3 className={h3Cls}><Package className="w-5 h-5 text-leaf-600" /> {t('mon.recentOrders')}</h3>
+          {recentOrders.length === 0 ? (
+            <p className="mt-2 text-sm text-slate-400">—</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-leaf-50">
+              {recentOrders.map(o => (
+                <li key={o.id} className="py-2.5 flex items-center gap-3 text-sm">
+                  <div className="flex-1 min-w-0">
+                    <span className="font-black text-leaf-950">{o.code}</span>
+                    <span className="block text-xs text-slate-400 truncate">{o.customer.name} · {o.storeName} · {o.createdAt ? prettyDate(String(o.createdAt).slice(0, 10), locale) : ''}</span>
+                  </div>
+                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${statusChipClass(o.status)}`}>{t(`market.status.${o.status}`)}</span>
+                  <span className="font-black text-leaf-950 shrink-0">${Number(o.total || 0).toFixed(2)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className={cardCls}>
+          <h3 className={h3Cls}><Users className="w-5 h-5 text-leaf-600" /> {t('mon.recentUsers')}</h3>
+          {recentUsers.length === 0 ? (
+            <p className="mt-2 text-sm text-slate-400">—</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-leaf-50">
+              {recentUsers.map(u => (
+                <li key={u.id} className="py-2.5 flex items-center gap-3 text-sm">
+                  <span className="w-8 h-8 rounded-full mabi-gradient-bg text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                    {String(u.name || '?').split(/\s+/).map((w: string) => w[0]).slice(0, 2).join('').toUpperCase()}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <span className="font-bold text-leaf-950 truncate block">{u.name}</span>
+                    <span className="text-xs text-slate-400 truncate block">{u.email}</span>
+                  </div>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-leaf-50 border border-leaf-200 text-leaf-800 shrink-0">
+                    {u.role === 'admin' ? t('admin.roleAdmin') : u.role === 'guest' ? t('admin.roleGuest') : t('admin.roleUser')}
+                    {u.plan === 'plus' ? ' · Plus' : ''}
+                  </span>
+                  <span className="text-xs text-slate-400 shrink-0">{u.createdAt ? prettyDate(String(u.createdAt).slice(0, 10), locale) : ''}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </section>
   );
 };
 

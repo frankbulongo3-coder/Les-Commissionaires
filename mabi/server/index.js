@@ -1015,6 +1015,76 @@ app.get('/api/export', authRequired, (req, res) => {
 // ---------------------------------------------------------------------------
 // Admin
 // ---------------------------------------------------------------------------
+// Admin monitoring center — live KPIs, fleet positions, revenue series.
+app.get('/api/admin/monitoring', authRequired, adminRequired, (_req, res) => {
+  const today = todayStr();
+  const days = [];
+  for (let i = 13; i >= 0; i--) {
+    days.push(new Date(Date.now() - i * 86400000).toISOString().slice(0, 10));
+  }
+  const ordersOn = date => db.orders.filter(o => String(o.createdAt || '').slice(0, 10) === date);
+  const series = days.map(date => ({
+    date,
+    orders: ordersOn(date).length,
+    revenue: round2(ordersOn(date).filter(o => o.status !== 'cancelled').reduce((sum, o) => sum + (o.total || 0), 0))
+  }));
+  const byStatus = {};
+  for (const o of db.orders) byStatus[o.status] = (byStatus[o.status] || 0) + 1;
+  const productQty = new Map();
+  for (const o of db.orders) {
+    if (o.status === 'cancelled') continue;
+    for (const it of o.items || []) productQty.set(it.name, (productQty.get(it.name) || 0) + it.qty);
+  }
+  const topProducts = [...productQty.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, qty]) => ({ name, qty }));
+  const nowMs = Date.now();
+  const liveCouriers = db.couriers
+    .filter(c => Number.isFinite(c.lat) && Number.isFinite(c.lng))
+    .map(c => {
+      const order = c.currentOrderId ? findById('orders', c.currentOrderId) : null;
+      return {
+        id: c.id, name: c.name, vehicle: c.vehicle, city: c.city, province: c.province,
+        lat: c.lat, lng: c.lng, updatedAt: c.updatedAt || null, available: c.available !== false,
+        order: order && order.customer ? {
+          code: order.code, status: order.status,
+          customerLat: order.customer.lat ?? null, customerLng: order.customer.lng ?? null
+        } : null
+      };
+    });
+  const validOrders = db.orders.filter(o => o.status !== 'cancelled');
+  ok(res, {
+    kpis: {
+      users: db.users.length,
+      admins: db.users.filter(u => u.role === 'admin').length,
+      newUsersToday: db.users.filter(u => String(u.createdAt || '').slice(0, 10) === today).length,
+      foods: db.foods.length, stores: db.stores.length, products: db.storeProducts.length,
+      ordersTotal: db.orders.length,
+      ordersToday: ordersOn(today).length,
+      revenueTotal: round2(validOrders.reduce((sum, o) => sum + (o.total || 0), 0)),
+      revenueToday: round2(ordersOn(today).filter(o => o.status !== 'cancelled').reduce((sum, o) => sum + (o.total || 0), 0)),
+      activeDeliveries: db.orders.filter(o => ['picked_up', 'on_the_way'].includes(o.status)).length,
+      pendingOrders: db.orders.filter(o => o.status === 'pending').length,
+      couriersTotal: db.couriers.length,
+      couriersOnline: db.couriers.filter(c => c.updatedAt && nowMs - new Date(c.updatedAt).getTime() < 120000).length
+    },
+    series,
+    ordersByStatus: byStatus,
+    topProducts,
+    liveCouriers,
+    stores: db.stores.map(s2 => ({ id: s2.id, name: s2.name, city: s2.city, lat: s2.lat, lng: s2.lng })),
+    recentOrders: [...db.orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8),
+    recentUsers: [...db.users]
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+      .slice(0, 8)
+      .map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role, plan: u.plan, createdAt: u.createdAt })),
+    system: {
+      storage: storageMode(),
+      uptimeSec: Math.round(process.uptime()),
+      memoryMB: Math.round(process.memoryUsage().rss / 1048576),
+      serverTime: new Date().toISOString()
+    }
+  });
+});
+
 app.get('/api/admin/stats', authRequired, adminRequired, (_req, res) => {
   ok(res, {
     users: db.users.length,
