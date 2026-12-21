@@ -257,8 +257,7 @@ export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => 
   ];
   return (
     <footer className="border-t border-leaf-100 bg-white/95 pb-[4.25rem] text-slate-500 lg:pb-0">
-      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
-        <p className="text-xs">{t('footer.rights', { year: new Date().getFullYear() })}</p>
+      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 sm:px-6 md:flex-row md:items-center md:justify-end lg:px-8">
         <nav aria-label={t('footer.track')} className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
           {links.map(([tab, label]) => (
             <button key={tab} onClick={() => onNavigate(tab)} className="transition hover:text-leaf-800">{label}</button>
@@ -274,6 +273,9 @@ export const Footer: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) => 
             ))}
           </div>
         </div>
+      </div>
+      <div className="border-t border-leaf-50/90">
+        <p className="mx-auto max-w-7xl px-4 py-3 text-center text-xs sm:px-6 lg:px-8">{t('footer.rights', { year: new Date().getFullYear() })}</p>
       </div>
     </footer>
   );
