@@ -11,6 +11,7 @@ import { SEED_FOODS, SEED_EXERCISES, SEED_RECIPES } from './seed.js';
 import { recipeNutrients } from './nutrients.js';
 import { supabaseEnabled, loadFromSupabase, syncToSupabase } from './supabase.js';
 import { seedMarketInto, seedDemoData } from './market.js';
+import { ensureFinanceSettings } from './finance.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.join(__dirname, 'data');
@@ -21,7 +22,7 @@ export const uid = () => randomUUID();
 const COLLECTIONS = [
   'users', 'foods', 'recipes', 'diaryEntries', 'waterEntries', 'weightEntries',
   'exerciseLogs', 'plannerItems', 'favorites', 'subscriptions', 'dayNotes',
-  'stores', 'storeProducts', 'orders', 'couriers'
+  'stores', 'storeProducts', 'orders', 'couriers', 'settings'
 ];
 
 // Provinces where each seeded food is commonly grown / found in DRC markets.
@@ -96,6 +97,7 @@ function seedDb(db) {
 
   db.exercises = SEED_EXERCISES.map(e => ({ id: uid(), ...e }));
   seedMarketInto(db, uid);
+  ensureFinanceSettings(db);
   if (process.env.MABI_DEMO_SEED === '1') seedDemoData(db, uid);
   return db;
 }
@@ -160,6 +162,7 @@ export async function initDb() {
         db.exercises = SEED_EXERCISES.map(e => ({ id: uid(), ...e }));
       }
       if (seedMarketInto(db, uid)) console.log(`[mabi] Seeded market in Supabase: ${db.stores.length} stores`);
+      if (!db.settings?.some(s2 => s2.id === 'main')) { ensureFinanceSettings(db); saveDb(true); }
       if (process.env.MABI_DEMO_SEED === '1' && db.users.length === 0 && seedDemoData(db, uid)) {
         console.log('[mabi] Demo seed in Supabase: admin + buyer + live delivery');
       }
@@ -212,6 +215,7 @@ export function loadDb() {
     saveDb(true);
     console.log(`[mabi] Seeded market: ${db.stores.length} stores, ${db.storeProducts.length} products, ${db.couriers.length} couriers`);
   }
+  if (!db.settings?.some(s2 => s2.id === 'main')) { ensureFinanceSettings(db); saveDb(true); }
   if (process.env.MABI_DEMO_SEED === '1' && db.users.length === 0 && seedDemoData(db, uid)) {
     saveDb(true);
     console.log('[mabi] Demo seed: admin@mabi.test + buyer@mabi.test + one live delivery');

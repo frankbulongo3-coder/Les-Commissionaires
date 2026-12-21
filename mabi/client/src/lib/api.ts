@@ -320,7 +320,10 @@ export const api = {
       request(`/api/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     subscriptions: () => request('/api/admin/subscriptions'),
     updateSubscription: (id: string, data: Record<string, unknown>) =>
-      request(`/api/admin/subscriptions/${id}`, { method: 'PATCH', body: JSON.stringify(data) })
+      request(`/api/admin/subscriptions/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    finance: (days: number) => request(`/api/admin/finance?days=${days}`),
+    updateFinanceSettings: (data: Record<string, unknown>) =>
+      request('/api/admin/finance/settings', { method: 'PUT', body: JSON.stringify(data) })
   }
 };
 

@@ -13,6 +13,7 @@ import jwt from 'jsonwebtoken';
 import { loadDb, saveDb, initDb, storageMode, uid, findById, publicUser } from './db.js';
 import { loadGeography, resolveLocation, searchGeography } from './geography.js';
 import { getOfflineMaps, cityBox, listCityTileFiles, streamCityZip, TILES_DIR } from './offlineMaps.js';
+import { computeFinance, ensureFinanceSettings, financeSettingsView, ordersCsv, payoutsCsv } from './finance.js';
 import { haversineKm, deliveryFeeFor, etaMinutesFor, ORDER_STATUSES, PAYMENT_METHODS, phonesMatch } from './market.js';
 import {
   NUTRIENT_KEYS, emptyNutrients, cleanNutrients, scaleNutrients, addNutrients,
@@ -1096,6 +1097,40 @@ app.get('/api/admin/monitoring', authRequired, adminRequired, (_req, res) => {
       serverTime: new Date().toISOString()
     }
   });
+});
+
+// Finance & management follow-up — revenue, payouts, alerts (admin only)
+app.get('/api/admin/finance', authRequired, adminRequired, (req, res) => {
+  const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
+  ok(res, computeFinance(db, days));
+});
+app.put('/api/admin/finance/settings', authRequired, adminRequired, (req, res) => {
+  const body = req.body || {};
+  const commissionPct = Number(body.commissionPct);
+  const courierFeeSharePct = Number(body.courierFeeSharePct);
+  const lowStockThreshold = Number(body.lowStockThreshold);
+  if (!Number.isFinite(commissionPct) || commissionPct < 0 || commissionPct > 100) return bad(res, 'commissionPct must be between 0 and 100.');
+  if (!Number.isFinite(courierFeeSharePct) || courierFeeSharePct < 0 || courierFeeSharePct > 100) return bad(res, 'courierFeeSharePct must be between 0 and 100.');
+  if (!Number.isFinite(lowStockThreshold) || lowStockThreshold < 0 || lowStockThreshold > 1000) return bad(res, 'lowStockThreshold must be between 0 and 1000.');
+  const s2 = ensureFinanceSettings(db);
+  s2.commissionPct = commissionPct;
+  s2.courierFeeSharePct = courierFeeSharePct;
+  s2.lowStockThreshold = Math.floor(lowStockThreshold);
+  s2.updatedAt = new Date().toISOString();
+  saveDb(true);
+  return ok(res, { settings: financeSettingsView(s2) });
+});
+app.get('/api/admin/finance/export-orders.csv', authRequired, adminRequired, (req, res) => {
+  const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="mabi-orders-${days}d.csv"`);
+  res.send(ordersCsv(db, days));
+});
+app.get('/api/admin/finance/export-payouts.csv', authRequired, adminRequired, (req, res) => {
+  const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="mabi-payouts-${days}d.csv"`);
+  res.send(payoutsCsv(db, days));
 });
 
 app.get('/api/admin/stats', authRequired, adminRequired, (_req, res) => {

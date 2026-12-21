@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ShieldCheck, Users, Apple, UtensilsCrossed, NotebookPen, Clock3, Crown,
-  Check, X, Trash2, RefreshCw, BadgeCheck, Bike, Store as StoreIcon, Package, Activity, TrendingUp, Radio
+  Check, X, Trash2, RefreshCw, BadgeCheck, Bike, Store as StoreIcon, Package, Activity, TrendingUp, Radio,
+  Wallet, DollarSign, ShoppingBag, Truck, Percent, FileDown, PiggyBank, MapPin, TriangleAlert, Settings
 } from 'lucide-react';
-import { api, fmt, prettyDate, type Food, type Store, type StoreProduct, type MarketOrder, type Courier } from '../lib/api';
+import { api, fmt, prettyDate, TOKEN_KEY, type Food, type Store, type StoreProduct, type MarketOrder, type Courier } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { Spinner, EmptyState, useToast, primaryBtn, ghostBtn, fieldCls, labelCls } from '../components/ui';
 import type { NavigateFn } from '../components/Navbar';
@@ -91,6 +92,7 @@ export const AdminPage: React.FC<{ onNavigate: NavigateFn }> = ({ onNavigate }) 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-up">
       <MonitoringDashboard />
+      <FinancePanel />
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -835,3 +837,305 @@ const MonitoringDashboard: React.FC = () => {
   );
 };
 
+// ---------------------------------------------------------------------------
+// Finance & management follow-up — revenue, courier payouts, alerts, settings.
+// All figures come from GET /api/admin/finance (computed live on the server).
+// ---------------------------------------------------------------------------
+const usdFmt = (n: unknown) => '$' + fmt(Number(n) || 0, 2);
+
+const FinancePanel: React.FC = () => {
+  const { t } = useLang();
+  const toast = useToast();
+  const [days, setDays] = useState(30);
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [commissionPct, setCommissionPct] = useState('10');
+  const [courierSharePct, setCourierSharePct] = useState('80');
+  const [lowStockThreshold, setLowStockThreshold] = useState('5');
+  const cardCls = 'bg-white border border-leaf-100 rounded-3xl shadow-sm p-5';
+  const h3Cls = 'font-black text-leaf-950 flex items-center gap-2';
+
+  const load = useCallback(async (d: number) => {
+    setLoading(true);
+    try {
+      const res = await api.admin.finance(d);
+      setData(res);
+      const s2 = res.settings || {};
+      if (s2.commissionPct != null) setCommissionPct(String(s2.commissionPct));
+      if (s2.courierFeeSharePct != null) setCourierSharePct(String(s2.courierFeeSharePct));
+      if (s2.lowStockThreshold != null) setLowStockThreshold(String(s2.lowStockThreshold));
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t('common.tryAgain'), 'error');
+    } finally { setLoading(false); }
+  }, [toast, t]);
+
+  useEffect(() => { void load(days); }, [days, load]);
+
+  const saveSettings = async () => {
+    try {
+      await api.admin.updateFinanceSettings({
+        commissionPct: Number(commissionPct),
+        courierFeeSharePct: Number(courierSharePct),
+        lowStockThreshold: Number(lowStockThreshold)
+      });
+      toast(t('fin.savedToast'));
+      void load(days);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t('common.tryAgain'), 'error');
+    }
+  };
+
+  const downloadCsv = async (kind: 'orders' | 'payouts') => {
+    try {
+      const token = localStorage.getItem(TOKEN_KEY);
+      const res = await fetch(`/api/admin/finance/export-${kind}.csv?days=${days}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `mabi-finance-${kind}-${days}d.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast(t('common.tryAgain'), 'error');
+    }
+  };
+
+  const k = data?.kpis || {};
+  const series: any[] = data?.series || [];
+  const maxRevenue = Math.max(1, ...series.map(x => Number(x.revenue) || 0));
+  const byPayment: any[] = data?.byPayment || [];
+  const payTotal = byPayment.reduce((s2, x) => s2 + (Number(x.revenue) || 0), 0) || 1;
+  const byStore: any[] = data?.byStore || [];
+  const byCity: any[] = data?.byCity || [];
+  const payouts: any[] = data?.courierPayouts || [];
+  const lowStock = data?.lowStock || { count: 0, items: [] };
+  const alerts = data?.alerts || { pendingOld: [], stuck: [] };
+
+  const kpis = [
+    { icon: <DollarSign className="w-4 h-4" />, label: t('fin.revenue'), value: usdFmt(k.revenue), sub: `${t('fin.deliveredWord')} ${fmt(Number(k.ordersDelivered) || 0)}` },
+    { icon: <ShoppingBag className="w-4 h-4" />, label: t('fin.avgBasket'), value: usdFmt(k.avgBasket), sub: `${t('fin.ordersPlaced')}: ${fmt(Number(k.ordersPlaced) || 0)}` },
+    { icon: <Truck className="w-4 h-4" />, label: t('fin.deliveryFees'), value: usdFmt(k.deliveryFees), sub: `${t('fin.cancelled')}: ${fmt(Number(k.cancelledCount) || 0)} (${usdFmt(k.cancelledValue)})` },
+    { icon: <PiggyBank className="w-4 h-4" />, label: t('fin.courierPayouts'), value: usdFmt(k.courierPayoutsEst), sub: `${data?.settings?.courierFeeSharePct ?? 80}% ${t('fin.feesWord')}` },
+    { icon: <Percent className="w-4 h-4" />, label: t('fin.commission'), value: usdFmt(k.commissionEst), sub: `${data?.settings?.commissionPct ?? 10}% ${t('fin.ofSubtotal')}` },
+    { icon: <Wallet className="w-4 h-4" />, label: t('fin.pendingValue'), value: usdFmt(k.pendingValue), sub: `${fmt(Number(k.pendingCount) || 0)} ${t('fin.ordersWord')} · ${t('fin.unassigned')}: ${fmt(Number(k.unassignedPending) || 0)}` }
+  ];
+
+  const alertH4 = 'text-xs font-extrabold uppercase tracking-wide text-slate-400 flex items-center gap-1.5';
+
+  return (
+    <section className="mt-6">
+      <div className={cardCls}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-black text-leaf-950 flex items-center gap-2">
+              <Wallet className="w-6 h-6 text-leaf-600" /> {t('fin.title')}
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">{t('fin.subtitle')}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {[7, 30, 90].map(d => (
+              <button key={d} onClick={() => setDays(d)}
+                className={`text-xs font-extrabold px-3 py-1.5 rounded-full transition ${days === d ? 'bg-leaf-600 text-white' : 'bg-leaf-50 text-leaf-800 hover:bg-leaf-100'}`}>
+                {t('fin.days', { n: d })}
+              </button>
+            ))}
+            <button onClick={() => void downloadCsv('orders')} className={`${ghostBtn} !py-1.5 !px-3 text-xs inline-flex items-center gap-1.5`}>
+              <FileDown className="w-3.5 h-3.5" /> {t('fin.exportOrders')}
+            </button>
+            <button onClick={() => void downloadCsv('payouts')} className={`${ghostBtn} !py-1.5 !px-3 text-xs inline-flex items-center gap-1.5`}>
+              <FileDown className="w-3.5 h-3.5" /> {t('fin.exportPayouts')}
+            </button>
+          </div>
+        </div>
+
+        {loading && !data ? (
+          <div className="py-10 flex justify-center"><Spinner /></div>
+        ) : (
+          <>
+            <div className="mt-4 grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+              {kpis.map(c => (
+                <div key={c.label} className="rounded-2xl bg-leaf-50/70 border border-leaf-100 p-3.5">
+                  <div className="flex items-center gap-1.5 text-leaf-700">{c.icon}<span className="text-[11px] font-extrabold uppercase tracking-wide">{c.label}</span></div>
+                  <div className="mt-1 text-lg font-black text-leaf-950">{c.value}</div>
+                  <div className="text-[11px] text-slate-500">{c.sub}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4 grid lg:grid-cols-3 gap-4">
+              <div className="lg:col-span-2 rounded-2xl border border-leaf-100 p-4">
+                <h3 className={h3Cls}><TrendingUp className="w-5 h-5 text-leaf-600" /> {t('fin.revenueChart')}</h3>
+                <MiniBars values={series.map(x => Number(x.revenue) || 0)} max={maxRevenue} color="#f59e0b" />
+                <p className="mt-2 text-xs text-slate-400">
+                  {data?.period?.from} → {data?.period?.to} · {t('fin.revenue')}: {usdFmt(k.revenue)}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-leaf-100 p-4">
+                <h3 className={h3Cls}><Wallet className="w-5 h-5 text-leaf-600" /> {t('fin.byPayment')}</h3>
+                {byPayment.length === 0 ? <p className="mt-2 text-sm text-slate-400">—</p> : (
+                  <ul className="mt-3 space-y-2.5">
+                    {byPayment.map(x => (
+                      <li key={x.method} className="text-sm">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-leaf-950 truncate">{x.method}</span>
+                          <span className="font-black text-leaf-950 shrink-0">{usdFmt(x.revenue)}</span>
+                        </div>
+                        <div className="mt-1 h-1.5 rounded-full bg-leaf-50 overflow-hidden">
+                          <div className="h-full bg-leaf-600" style={{ width: `${Math.round(((Number(x.revenue) || 0) / payTotal) * 100)}%` }} />
+                        </div>
+                        <p className="text-[11px] text-slate-400">{fmt(Number(x.orders) || 0)} {t('fin.ordersWord')}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-4 grid md:grid-cols-2 gap-4">
+              <div className="rounded-2xl border border-leaf-100 p-4">
+                <h3 className={h3Cls}><StoreIcon className="w-5 h-5 text-leaf-600" /> {t('fin.byStore')}</h3>
+                {byStore.length === 0 ? <p className="mt-2 text-sm text-slate-400">—</p> : (
+                  <ul className="mt-3 divide-y divide-leaf-50">
+                    {byStore.map(x => (
+                      <li key={x.storeId || x.storeName} className="py-2 flex items-center justify-between gap-2 text-sm">
+                        <div className="min-w-0">
+                          <span className="font-bold text-leaf-950 truncate block">{x.storeName}</span>
+                          <span className="text-xs text-slate-400">{x.city} · {fmt(Number(x.orders) || 0)} {t('fin.ordersWord')} · {fmt(Number(x.items) || 0)} {t('fin.itemsWord')}</span>
+                        </div>
+                        <span className="font-black text-leaf-950 shrink-0">{usdFmt(x.revenue)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="rounded-2xl border border-leaf-100 p-4">
+                <h3 className={h3Cls}><MapPin className="w-5 h-5 text-leaf-600" /> {t('fin.byCity')}</h3>
+                {byCity.length === 0 ? <p className="mt-2 text-sm text-slate-400">—</p> : (
+                  <ul className="mt-3 divide-y divide-leaf-50">
+                    {byCity.map(x => (
+                      <li key={x.city} className="py-2 flex items-center justify-between gap-2 text-sm">
+                        <span className="font-bold text-leaf-950">{x.city} <span className="text-xs font-semibold text-slate-400">· {fmt(Number(x.orders) || 0)} {t('fin.ordersWord')}</span></span>
+                        <span className="font-black text-leaf-950 shrink-0">{usdFmt(x.revenue)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-2xl border border-leaf-100 p-4 overflow-x-auto">
+              <h3 className={h3Cls}><Bike className="w-5 h-5 text-leaf-600" /> {t('fin.courierPayoutsTitle')}</h3>
+              {payouts.length === 0 ? <p className="mt-2 text-sm text-slate-400">{t('fin.nonePayouts')}</p> : (
+                <table className="mt-3 w-full text-sm min-w-[560px]">
+                  <thead>
+                    <tr className="text-left text-[11px] uppercase tracking-wide text-slate-400">
+                      <th className="py-1.5 pr-3 font-extrabold">{t('fin.courierCol')}</th>
+                      <th className="py-1.5 pr-3 font-extrabold">{t('fin.deliveriesCol')}</th>
+                      <th className="py-1.5 pr-3 font-extrabold">{t('fin.feesCol')}</th>
+                      <th className="py-1.5 font-extrabold text-right">{t('fin.payoutCol')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {payouts.map(c => (
+                      <tr key={c.courierId} className="border-t border-leaf-50">
+                        <td className="py-2 pr-3">
+                          <span className="font-bold text-leaf-950">{c.name}</span>
+                          <span className="block text-xs text-slate-400">{c.phone} · {c.vehicle} · {c.city}</span>
+                        </td>
+                        <td className="py-2 pr-3 font-bold text-leaf-950">{fmt(Number(c.deliveries) || 0)}</td>
+                        <td className="py-2 pr-3 text-slate-600">{usdFmt(c.feesCollected)}</td>
+                        <td className="py-2 text-right font-black text-leaf-950">{usdFmt(c.payoutEst)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            <div className="mt-4 rounded-2xl border border-leaf-100 p-4">
+              <h3 className={h3Cls}><TriangleAlert className="w-5 h-5 text-amber-500" /> {t('fin.followUp')}</h3>
+              <div className="mt-3 grid md:grid-cols-3 gap-4">
+                <div>
+                  <h4 className={alertH4}><Clock3 className="w-4 h-4" /> {t('fin.pendingOld')}</h4>
+                  {alerts.pendingOld.length === 0 ? <p className="mt-2 text-sm text-slate-400">{t('fin.nonePending')}</p> : (
+                    <ul className="mt-2 space-y-2">
+                      {alerts.pendingOld.map((o: any) => (
+                        <li key={o.code} className="text-sm rounded-xl bg-amber-50/70 border border-amber-100 px-3 py-2">
+                          <span className="font-black text-leaf-950">{o.code}</span>{' '}
+                          <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${statusChipClass(o.status)}`}>{t(`market.status.${o.status}`)}</span>
+                          <span className="block text-xs text-slate-500">
+                            {t('fin.ageHours', { n: o.ageHours })} · {o.city} · {usdFmt(o.total)}{o.phone ? ` · ${o.phone}` : ''}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div>
+                  <h4 className={alertH4}><Truck className="w-4 h-4" /> {t('fin.stuck')}</h4>
+                  {alerts.stuck.length === 0 ? <p className="mt-2 text-sm text-slate-400">{t('fin.noneStuck')}</p> : (
+                    <ul className="mt-2 space-y-2">
+                      {alerts.stuck.map((o: any) => (
+                        <li key={o.code} className="text-sm rounded-xl bg-amber-50/70 border border-amber-100 px-3 py-2">
+                          <span className="font-black text-leaf-950">{o.code}</span>{' '}
+                          <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${statusChipClass(o.status)}`}>{t(`market.status.${o.status}`)}</span>
+                          <span className="block text-xs text-slate-500">
+                            {t('fin.ageHours', { n: o.ageHours })} · {o.courierName} · {o.city}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div>
+                  <h4 className={alertH4}><Package className="w-4 h-4" /> {t('fin.lowStock')} ({fmt(Number(lowStock.count) || 0)})</h4>
+                  {lowStock.items.length === 0 ? <p className="mt-2 text-sm text-slate-400">{t('fin.noneLowStock')}</p> : (
+                    <ul className="mt-2 space-y-2">
+                      {lowStock.items.slice(0, 8).map((pr: any) => (
+                        <li key={pr.productId} className="text-sm rounded-xl bg-red-50/70 border border-red-100 px-3 py-2 flex items-center justify-between gap-2">
+                          <span className="min-w-0">
+                            <span className="font-bold text-leaf-950 truncate block">{pr.name}</span>
+                            <span className="text-xs text-slate-500 truncate block">{pr.storeName} · {pr.city}</span>
+                          </span>
+                          <span className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${pr.stock <= 0 ? 'bg-red-600 text-white' : 'bg-red-100 text-red-700'}`}>
+                            {t('fin.stockLeft', { n: pr.stock })}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-2xl border border-leaf-100 p-4">
+              <h3 className={h3Cls}><Settings className="w-5 h-5 text-leaf-600" /> {t('fin.settingsTitle')}</h3>
+              <div className="mt-3 grid sm:grid-cols-3 gap-3">
+                <div>
+                  <label className={labelCls}>{t('fin.commissionLabel')}</label>
+                  <input type="number" min={0} max={100} step="0.5" className={fieldCls} value={commissionPct} onChange={e => setCommissionPct(e.target.value)} />
+                </div>
+                <div>
+                  <label className={labelCls}>{t('fin.courierShareLabel')}</label>
+                  <input type="number" min={0} max={100} step="0.5" className={fieldCls} value={courierSharePct} onChange={e => setCourierSharePct(e.target.value)} />
+                </div>
+                <div>
+                  <label className={labelCls}>{t('fin.lowStockLabel')}</label>
+                  <input type="number" min={0} max={1000} step="1" className={fieldCls} value={lowStockThreshold} onChange={e => setLowStockThreshold(e.target.value)} />
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <button onClick={() => void saveSettings()} className={primaryBtn}>{t('fin.saveSettings')}</button>
+                <p className="text-xs text-slate-400">{t('fin.settingsNote')}</p>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+};

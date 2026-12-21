@@ -302,6 +302,22 @@ async function main() {
     check('courier marks on_the_way', r.status === 200 && r.data.order.status === 'on_the_way', JSON.stringify(r.data));
     r = await req('POST', `/api/courier/orders/${mktOrder.id}/status`, { token: courierToken, body: { status: 'delivered' } });
     check('courier delivers → payment paid', r.status === 200 && r.data.order.status === 'delivered' && r.data.order.paymentStatus === 'paid');
+    // ---- Finance & management (admin only): KPIs, settings, CSV export ----
+    r = await req('GET', '/api/admin/finance?days=30');
+    check('finance requires auth → 401', r.status === 401, `HTTP ${r.status}`);
+    r = await req('GET', '/api/admin/finance?days=30', { token });
+    check('finance requires admin → 403 for users', r.status === 403, `HTTP ${r.status}`);
+    r = await req('GET', '/api/admin/finance?days=30', { token: mktAdminToken });
+    check('GET admin finance (KPIs + 30d series + settings + alerts)', r.status === 200 && r.data.kpis?.revenue > 0 && r.data.series?.length === 30 && typeof r.data.settings?.commissionPct === 'number' && Array.isArray(r.data.courierPayouts) && !!r.data.alerts && !!r.data.lowStock, JSON.stringify(r.data?.kpis));
+    r = await req('PUT', '/api/admin/finance/settings', { token: mktAdminToken, body: { commissionPct: 15, courierFeeSharePct: 70, lowStockThreshold: 3 } });
+    check('PUT finance settings', r.status === 200 && r.data.settings?.commissionPct === 15 && r.data.settings?.courierFeeSharePct === 70, JSON.stringify(r.data));
+    r = await req('PUT', '/api/admin/finance/settings', { token: mktAdminToken, body: { commissionPct: 150, courierFeeSharePct: 70, lowStockThreshold: 3 } });
+    check('invalid finance settings → 400', r.status === 400, `HTTP ${r.status}`);
+    {
+      const csvRes = await fetch(`${BASE}/api/admin/finance/export-orders.csv?days=30`, { headers: { Authorization: `Bearer ${mktAdminToken}` } });
+      const csvText = csvRes.ok ? await csvRes.text() : '';
+      check('finance orders CSV export', csvRes.ok && (csvRes.headers.get('content-type') || '').includes('text/csv') && csvText.includes('code') && csvText.includes(mktOrder.code), `HTTP ${csvRes.status}`);
+    }
     // Second order: server-side GPS simulation moves the biker live
     r = await req('POST', '/api/market/orders', { body: {
       storeId: kinStore.id,

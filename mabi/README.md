@@ -83,6 +83,16 @@ npm run build      # production build
   + `manifest.json`); the API then serves them at `/offline-tiles/…`, lists them at
   `GET /api/offline-maps`, and offers each pack as a ZIP at `GET /api/offline-maps/<city>.zip`
   (also usable in OSMAnd/Locus). Tiles © OpenStreetMap contributors.
+- **Finance & management follow-up** (admin page, below the monitoring center): live revenue
+  KPIs for 7/30/90 days (revenue, average basket, delivery fees, estimated courier payouts and
+  platform commission, pending pipeline value), revenue-per-day chart, breakdowns by payment
+  method, store and city, a per-courier payout table, CSV exports (orders + payouts), and
+  management alerts — orders pending too long, stuck deliveries, low-stock products. Rates
+  (commission %, courier share of delivery fees %, low-stock threshold) are editable under
+  *Finance settings* and stored in the `settings` record (Supabase `settings` table, 18th).
+  Endpoints (admin-only): `GET /api/admin/finance?days=…`,
+  `PUT /api/admin/finance/settings`, `GET /api/admin/finance/export-orders.csv`,
+  `GET /api/admin/finance/export-payouts.csv`.
 - **API:** `GET /api/geography/provinces`, `/cities?provinceId=…`, `/communes?cityId=…` (400 with a
   bilingual message when `cityId` is missing), `/search?q=…`. The server resolves and validates
   locations (`resolveLocation`) — a ville must belong to its province, a commune to its ville.
